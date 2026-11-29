@@ -1,2 +1,4 @@
 /target
 /.refs
+__pycache__/
+*.pyc

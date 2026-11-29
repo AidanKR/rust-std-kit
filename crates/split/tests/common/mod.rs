@@ -176,7 +176,7 @@ pub fn python_chunks(cases: &[(String, String)]) -> Vec<String> {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let site = root().join(".refs/json-repair-venv/lib/python3.12/site-packages");
     let mut child = Command::new(&py)
-        .args(["-I", "-c", PY, tests.to_str().unwrap(), site.to_str().unwrap()])
+        .args(["-I", "-B", "-c", PY, tests.to_str().unwrap(), site.to_str().unwrap()])
         .env("TIKTOKEN_CACHE_DIR", root().join(".refs/tiktoken-cache"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

@@ -143,6 +143,7 @@ fn is_file_header(lines: &[&str], i: usize) -> bool {
 
 /// Parses every file section of a unified diff. Text outside hunks (prose, code fences,
 /// `index` lines) is skipped; hunks before any `---`/`+++` header form one unnamed file.
+/// A `git diff` section without hunks (binary file, mode change) is kept with its paths.
 ///
 /// ```
 /// let d = "Here is the fix:\n```diff\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n a\n-b\n+c\n```\n";
@@ -162,8 +163,29 @@ pub fn parse(patch: &str) -> Result<Vec<FilePatch>, ParseError> {
     while i < lines.len() {
         let l = lines[i];
         if l.starts_with("diff --git ") || l.starts_with("Index: ") {
-            files.push(FilePatch::default());
+            let mut f = FilePatch::default();
+            // `diff --git a/x b/y`: the names, until `---`/`+++` (absent for binary files) say otherwise
+            if let Some((a, b)) = l.strip_prefix("diff --git ").and_then(|r| r.trim_end_matches('\r').split_once(" b/")) {
+                f.old_path = Some(a.to_string());
+                f.new_path = Some(format!("b/{b}"));
+            }
+            files.push(f);
             has_names = false;
+            i += 1;
+        } else if !has_names
+            && files.last().is_some_and(|f| f.hunks.is_empty())
+            && (l.starts_with("new file mode") || l.starts_with("deleted file mode") || l.starts_with("Binary files "))
+        {
+            // git extended header lines (a binary file has no `---`/`+++` lines)
+            let f = files.last_mut().expect("checked");
+            if l.starts_with("new file mode") {
+                f.old_path = None;
+            } else if l.starts_with("deleted file mode") {
+                f.new_path = None;
+            } else if let Some((a, b)) = l["Binary files ".len()..].trim_end_matches('\r').strip_suffix(" differ").and_then(|r| r.split_once(" and ")) {
+                f.old_path = header_path(a);
+                f.new_path = header_path(b);
+            }
             i += 1;
         } else if l.starts_with("--- ") && lines.get(i + 1).is_some_and(|n| n.starts_with("+++ ")) {
             if files.last().is_none_or(|f| has_names || !f.hunks.is_empty()) {
@@ -333,6 +355,14 @@ mod tests {
         assert_eq!(f[1].old_path, None);
         assert_eq!(f[1].hunks[0].old_start, Some(0));
         assert!(f[1].hunks[0].new_missing_newline && !f[1].hunks[0].old_missing_newline);
+    }
+
+    #[test]
+    fn binary_section_kept_with_paths() {
+        let d = "diff --git a/x.pyc b/x.pyc\nnew file mode 100644\nindex 0..1\nBinary files /dev/null and b/x.pyc differ\ndiff --git a/y b/y\n--- a/y\n+++ b/y\n@@ -1 +1 @@\n-a\n+b\n";
+        let f = parse(d).unwrap();
+        assert_eq!((f[0].old_path.as_deref(), f[0].new_path.as_deref(), f[0].hunks.len()), (None, Some("b/x.pyc"), 0));
+        assert_eq!(f[1].hunks.len(), 1);
     }
 
     #[test]

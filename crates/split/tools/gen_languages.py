@@ -1,6 +1,6 @@
 """Writes src/languages.rs from langchain-text-splitters 1.1.3's
 RecursiveCharacterTextSplitter.get_separators_for_language (MIT).
-Run: python3 -I tools/gen_languages.py <site-packages> > src/languages.rs"""
+Run: python3 -I -B tools/gen_languages.py <site-packages> > src/languages.rs"""
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tests"))
 import lc_stub
