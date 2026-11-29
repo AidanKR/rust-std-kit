@@ -252,9 +252,13 @@ fn parses_like_unidiff() {
     let theirs = batch(&python(), &["-I", "-c", PY_PARSE], &input);
     let mut bad = 0;
     for (d, th) in diffs.iter().zip(&theirs) {
-        if ours_shape(d) != *th {
+        let ours = ours_shape(d);
+        if ours != *th {
             bad += 1;
-            eprintln!("FAIL differs from unidiff: {}", d.lines().next().unwrap_or(""));
+            let (o, t): (Vec<&str>, Vec<&str>) = (ours.split(';').collect(), th.split(';').collect());
+            let k = o.iter().zip(&t).position(|(a, b)| a != b).unwrap_or(o.len().min(t.len()));
+            let show = |v: &[&str]| v.get(k).map(|x| x.split(',').map(|p| if p.len() > 2 && p.len() % 2 == 0 && p.bytes().all(|b| b.is_ascii_hexdigit()) { unhex(p) } else { p.to_string() }).collect::<Vec<_>>().join(","));
+            eprintln!("FAIL differs from unidiff: {} at item {k}: ours {:?}, unidiff {:?}", d.lines().next().unwrap_or(""), show(&o), show(&t));
         }
     }
     eprintln!("diffs {} ({commits} multi-file commits), same structure as unidiff: {}", diffs.len(), diffs.len() - bad);

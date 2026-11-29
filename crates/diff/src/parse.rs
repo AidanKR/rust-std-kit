@@ -48,7 +48,7 @@ pub struct Hunk {
     pub old_start: Option<usize>,
     /// First new line, as for `old_start`.
     pub new_start: Option<usize>,
-    /// Text after the closing `@@` (often the enclosing function).
+    /// Text after the closing `@@` and one space (often the enclosing function).
     pub section: String,
     /// The hunk body.
     pub lines: Vec<HunkLine>,
@@ -213,7 +213,8 @@ fn hunk_header(l: &str) -> Header {
     let l = l.trim_end_matches('\r');
     let rest = l.trim_start_matches('@');
     let (ranges, section) = match rest.find("@@") {
-        Some(p) => (&rest[..p], rest[p..].trim_start_matches('@').trim()),
+        // As unidiff: one optional space after the closing `@@`, the rest kept as is.
+        Some(p) => (&rest[..p], rest[p..].trim_start_matches('@').strip_prefix(' ').unwrap_or_else(|| rest[p..].trim_start_matches('@'))),
         None => (rest, ""),
     };
     let (mut old, mut new) = (None, None);
