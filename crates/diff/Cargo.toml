@@ -1,0 +1,12 @@
+[package]
+name = "stdkit-diff"
+description = "Line diff (Myers), unified diff output and parsing, and patch apply that tolerates wrong line numbers, counts, whitespace and missing context. std only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
