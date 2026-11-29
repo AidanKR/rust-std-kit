@@ -19,13 +19,17 @@ pub struct Pair {
     pub new: String,
 }
 
-fn git(args: &[&str]) -> String {
+fn git_bytes(args: &[&str]) -> Vec<u8> {
     let out = Command::new("git").arg("-C").arg(root()).args(args).output().unwrap();
     assert!(out.status.success(), "git {args:?} failed");
-    String::from_utf8(out.stdout).unwrap()
+    out.stdout
 }
 
-/// Every file modified by a commit of this repository: (content before, content after).
+fn git(args: &[&str]) -> String {
+    String::from_utf8(git_bytes(args)).unwrap()
+}
+
+/// Every text file modified by a commit of this repository: (content before, content after).
 pub fn history() -> Vec<Pair> {
     let mut out = Vec::new();
     for c in git(&["log", "--format=%H"]).lines() {
@@ -34,11 +38,9 @@ pub fn history() -> Vec<Pair> {
             continue;
         }
         for path in git(&["diff", "--name-only", "--diff-filter=M", &parent, c]).lines() {
-            out.push(Pair {
-                name: format!("{}:{path}", &c[..7]),
-                old: git(&["show", &format!("{parent}:{path}")]),
-                new: git(&["show", &format!("{c}:{path}")]),
-            });
+            // text files only (a binary file has no line diff to compare)
+            let (Ok(old), Ok(new)) = (String::from_utf8(git_bytes(&["show", &format!("{parent}:{path}")])), String::from_utf8(git_bytes(&["show", &format!("{c}:{path}")]))) else { continue };
+            out.push(Pair { name: format!("{}:{path}", &c[..7]), old, new });
         }
     }
     out

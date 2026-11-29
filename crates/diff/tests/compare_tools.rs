@@ -239,10 +239,14 @@ fn parses_like_unidiff() {
     }
     let t = Tmp::new("parse");
     let root = root();
-    let git = |args: &[&str]| String::from_utf8(std::process::Command::new("git").arg("-C").arg(&root).args(args).output().unwrap().stdout).unwrap();
+    let git_raw = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(&root).args(args).output().unwrap().stdout;
+    let git = |args: &[&str]| String::from_utf8(git_raw(args)).unwrap();
     let mut diffs: Vec<String> = Vec::new();
     for c in git(&["log", "--format=%H", "--skip=0"]).lines().filter(|c| !git(&["rev-parse", "-q", "--verify", &format!("{c}^")]).is_empty()) {
-        diffs.push(git(&["diff", "--no-color", &format!("{c}^"), c]));
+        // a commit whose diff is not UTF-8 (raw bytes of a file git took for text) is skipped
+        if let Ok(d) = String::from_utf8(git_raw(&["diff", "--no-color", &format!("{c}^"), c])) {
+            diffs.push(d);
+        }
     }
     let commits = diffs.len();
     for p in corpus() {
