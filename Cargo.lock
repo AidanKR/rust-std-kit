@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "stdkit-date"
+version = "0.1.0"
+dependencies = [
+ "stdkit-json",
+]
+
+[[package]]
 name = "stdkit-diff"
 version = "0.1.0"
 

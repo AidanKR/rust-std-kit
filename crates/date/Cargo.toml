@@ -1,0 +1,16 @@
+[package]
+name = "stdkit-date"
+description = "English natural-language dates and times (\"tomorrow at 5pm\", \"3 days ago\", \"Jan 5 2026\") relative to a reference time, and finding them in text. std only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+# workspace crate: reads the tools' JSON output in the comparison test
+stdkit-json = { path = "../json" }
+
+[lints]
+workspace = true
