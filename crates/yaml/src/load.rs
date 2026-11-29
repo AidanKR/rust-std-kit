@@ -5,9 +5,36 @@ use std::collections::HashMap;
 use crate::error::{Error, Mark, Result};
 use crate::event::{Event, ScalarStyle};
 use crate::parser::Parser;
+use crate::schema11::{apply_merges, resolve_plain_11, MERGE_TAG};
 use crate::value::Yaml;
 
 const CORE: &str = "tag:yaml.org,2002:";
+
+/// How untagged plain scalars are resolved.
+///
+/// ```
+/// use stdkit_yaml::{load_all_with, LoadOptions, Schema, Yaml};
+/// let text = "[yes, 0777, 0o17, 1e3, 2001-12-14]";
+/// let core = &load_all_with(text, &LoadOptions::default()).unwrap()[0];
+/// assert_eq!(core[0], Yaml::String("yes".into()));
+/// assert_eq!(core[1], Yaml::Int(777));
+/// let y11 = &load_all_with(text, &LoadOptions::default().with_schema(Schema::Yaml11)).unwrap()[0];
+/// assert_eq!(y11[0], Yaml::Bool(true));
+/// assert_eq!(y11[1], Yaml::Int(511));
+/// assert_eq!(y11[2], Yaml::String("0o17".into()));
+/// assert_eq!(y11[3], Yaml::String("1e3".into())); // PyYAML needs a '.' in floats
+/// assert_eq!(y11[4].tag(), Some("tag:yaml.org,2002:timestamp"));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum Schema {
+    /// YAML 1.2.2 core schema (npm `yaml`, `serde_yaml`).
+    #[default]
+    Core,
+    /// YAML 1.1 as resolved by PyYAML 6.0.3's SafeLoader: `yes`/`on` bools, `0777` octal,
+    /// `0b`, base-60, `_` separators, timestamps (kept as tagged text), `<<` merge keys.
+    Yaml11,
+}
 
 /// Limits for [`load_all_with`].
 ///
@@ -24,11 +51,15 @@ pub struct LoadOptions {
     pub max_alias_nodes: usize,
     /// Allow duplicate mapping keys (last value wins, like PyYAML). Default false (error, like npm `yaml`).
     pub allow_duplicate_keys: bool,
+    /// Plain-scalar resolution rules. Default [`Schema::Core`].
+    pub schema: Schema,
+    /// Apply `<<` merge keys. Default false; [`with_schema`](Self::with_schema)`(Schema::Yaml11)` turns it on.
+    pub merge_keys: bool,
 }
 
 impl Default for LoadOptions {
     fn default() -> LoadOptions {
-        LoadOptions { max_alias_nodes: 1_000_000, allow_duplicate_keys: false }
+        LoadOptions { max_alias_nodes: 1_000_000, allow_duplicate_keys: false, schema: Schema::Core, merge_keys: false }
     }
 }
 
@@ -53,6 +84,33 @@ impl LoadOptions {
     /// ```
     pub fn with_allow_duplicate_keys(mut self, on: bool) -> LoadOptions {
         self.allow_duplicate_keys = on;
+        self
+    }
+
+    /// Sets [`schema`](Self::schema); [`Schema::Yaml11`] also enables merge keys.
+    ///
+    /// ```
+    /// use stdkit_yaml::{LoadOptions, Schema};
+    /// let o = LoadOptions::default().with_schema(Schema::Yaml11);
+    /// assert!(o.merge_keys);
+    /// ```
+    pub fn with_schema(mut self, schema: Schema) -> LoadOptions {
+        self.schema = schema;
+        self.merge_keys = schema == Schema::Yaml11;
+        self
+    }
+
+    /// Sets [`merge_keys`](Self::merge_keys).
+    ///
+    /// ```
+    /// use stdkit_yaml::{load_all_with, LoadOptions};
+    /// let text = "base: &b {x: 1, y: 2}\nitem:\n  <<: *b\n  y: 3\n";
+    /// let docs = load_all_with(text, &LoadOptions::default().with_merge_keys(true)).unwrap();
+    /// assert_eq!(docs[0]["item"]["x"].as_i64(), Some(1));
+    /// assert_eq!(docs[0]["item"]["y"].as_i64(), Some(3));
+    /// ```
+    pub fn with_merge_keys(mut self, on: bool) -> LoadOptions {
+        self.merge_keys = on;
         self
     }
 }
@@ -149,7 +207,7 @@ impl Loader {
                 self.add(node, mark)
             }
             Event::Scalar { anchor, tag, value, style } => {
-                let node = scalar(tag.as_deref(), value, style, mark)?;
+                let node = scalar(tag.as_deref(), value, style, mark, &self.opts)?;
                 self.finish(anchor, node, mark)
             }
             Event::SequenceStart { anchor, tag, .. } => {
@@ -163,7 +221,10 @@ impl Loader {
             Event::SequenceEnd | Event::MappingEnd => {
                 let (anchor, node) = match self.stack.pop() {
                     Some(Frame::Seq { anchor, tag, items }) => (anchor, collection(tag, Yaml::Seq(items), "seq", mark)?),
-                    Some(Frame::Map { anchor, tag, entries, .. }) => (anchor, collection(tag, Yaml::Map(entries), "map", mark)?),
+                    Some(Frame::Map { anchor, tag, entries, .. }) => {
+                        let entries = if self.opts.merge_keys { apply_merges(entries, mark)? } else { entries };
+                        (anchor, collection(tag, Yaml::Map(entries), "map", mark)?)
+                    }
                     None => return Err(Error::new("unbalanced collection end", mark)),
                 };
                 self.finish(anchor, node, mark)
@@ -180,13 +241,20 @@ impl Loader {
     }
 
     fn add(&mut self, node: Yaml, mark: Mark) -> Result<()> {
+        // A `<<` that is not a mapping key is just the string "<<".
+        let plain = |n: Yaml| match n {
+            Yaml::Tagged(t, inner) if t == MERGE_TAG => *inner,
+            other => other,
+        };
         match self.stack.last_mut() {
-            None => self.docs.push(node),
-            Some(Frame::Seq { items, .. }) => items.push(node),
+            None => self.docs.push(plain(node)),
+            Some(Frame::Seq { items, .. }) => items.push(plain(node)),
             Some(Frame::Map { entries, key, .. }) => match key.take() {
                 None => *key = Some(node),
                 Some(k) => {
-                    if let Some(i) = entries.iter().position(|(e, _)| *e == k) {
+                    let node = plain(node);
+                    let is_merge = matches!(&k, Yaml::Tagged(t, _) if t == MERGE_TAG);
+                    if let Some(i) = entries.iter().position(|(e, _)| *e == k).filter(|_| !is_merge) {
                         if !self.opts.allow_duplicate_keys {
                             return Err(Error::new("duplicate mapping key", mark));
                         }
@@ -212,8 +280,13 @@ fn collection(tag: Option<String>, node: Yaml, kind: &str, mark: Mark) -> Result
     }
 }
 
-fn scalar(tag: Option<&str>, value: String, style: ScalarStyle, mark: Mark) -> Result<Yaml> {
+fn scalar(tag: Option<&str>, value: String, style: ScalarStyle, mark: Mark, opts: &LoadOptions) -> Result<Yaml> {
     let bad = |what: &str| Err(Error::new(format!("{value:?} is not a valid {what}"), mark));
+    let resolve_plain = |v: String| match opts.schema {
+        Schema::Core if opts.merge_keys && v == "<<" => Yaml::Tagged(MERGE_TAG.into(), Box::new(Yaml::String(v))),
+        Schema::Core => resolve_plain(v),
+        Schema::Yaml11 => resolve_plain_11(v, opts.merge_keys),
+    };
     match tag {
         None if style == ScalarStyle::Plain => Ok(resolve_plain(value)),
         None | Some("!") => Ok(Yaml::String(value)),

@@ -9,7 +9,7 @@ YAML 1.2 (Python `PyYAML`, JS `yaml`/`js-yaml`, Rust `serde_yaml` 계열 대응)
 | ① | 스캐너·파서 → 이벤트 (`Parser`, `parse_events`) | 완료 |
 | ② | 로더: 이벤트 → 값 (`load`, `load_all`, core schema) | 완료 |
 | ③ | 출력기 (`dump`, `dump_all`, block style) | 완료 |
-| ④ | YAML 1.1 호환 옵션 (yes/on, 0777, `<<`) | 예정 |
+| ④ | YAML 1.1 호환 (`Schema::Yaml11`, `<<` merge) | 완료 |
 
 ## 테스트 (2026-11-29 실측)
 
@@ -26,7 +26,19 @@ YAML 1.2 (Python `PyYAML`, JS `yaml`/`js-yaml`, Rust `serde_yaml` 계열 대응)
   - 이 crate: suite 정상 문서 559개 load→dump→load 전부 같음, 무작위 값 3,000개 전부 같음(복합 키·태그·NaN 포함).
   - npm `yaml` 2.9.1: 무작위 문서 1,500개 전부 같음 (숫자는 값으로 비교 — JS는 정수/실수 구분 없음).
   - PyYAML 6.0.3 (YAML 1.1): 무작위 문서 1,500개 전부 같음 (정수/실수 종류까지 비교).
+- YAML 1.1 (`Schema::Yaml11`) vs PyYAML 6.0.3 `safe_load`: 스칼라·문서 101개 중 **98 / 98 같음**,
+  나머지 3개는 일부러 다르게 둔 것(아래). bool 철자, `0777`·`0b`·`0x`·`_`, 60진수, `1e3`(점 없으면 문자열),
+  timestamp, `<<` merge(목록 순서·덮어쓰기 포함) 대조.
 - 성능: 안 잼.
+
+## YAML 1.1 모드 (`LoadOptions::default().with_schema(Schema::Yaml11)`)
+
+- 해석 규칙은 PyYAML 6.0.3 SafeLoader의 implicit resolver 정규식을 손으로 옮긴 것.
+- timestamp는 날짜 타입이 없어서 `Yaml::Tagged("tag:yaml.org,2002:timestamp", 원문)`으로 둔다.
+- `<<` merge: PyYAML `flatten_mapping`과 같은 순서(병합된 키가 앞, 자기 키가 덮어씀, 목록은 앞쪽이 우선).
+  core 모드에서도 `with_merge_keys(true)`로 켤 수 있다.
+- PyYAML과 다른 점(테스트에서 PyYAML 쪽이 예외를 내는 것을 확인): `=`, 키가 아닌 자리의 `<<`는
+  PyYAML이 생성자가 없어 예외를 내지만, 여기서는 문자열로 읽는다.
 
 ## 출력 규칙
 
