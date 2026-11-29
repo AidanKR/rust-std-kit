@@ -6,6 +6,8 @@
 //!   checked against the official yaml-test-suite.
 //! * [`load`] / [`load_all`] — [`Yaml`] values with YAML 1.2 core-schema
 //!   resolution (Python `yaml.safe_load`; note PyYAML follows YAML 1.1).
+//! * [`dump`] / [`dump_all`] — block-style output that YAML 1.2 and 1.1
+//!   parsers read back as the same value (Python `yaml.safe_dump`).
 //!
 //! ```
 //! use stdkit_yaml::parse_events;
@@ -16,6 +18,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod emit;
 mod error;
 mod event;
 mod fetch;
@@ -25,6 +28,7 @@ mod scan;
 mod scanner;
 mod value;
 
+pub use emit::{dump, dump_all, dump_with, DumpOptions};
 pub use error::{Error, Mark, Result};
 pub use event::{Event, ScalarStyle};
 pub use load::{load, load_all, load_all_with, LoadOptions};

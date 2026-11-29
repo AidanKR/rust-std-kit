@@ -19,7 +19,7 @@ AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는
 
 | # | crate | 대응 (Python / JS) | 상태 |
 |---|-------|------|------|
-| 1 | [`stdkit-yaml`](crates/yaml) | PyYAML / yaml·js-yaml | ①파서 402/402 · ②로더 in.json 279/279 완료 |
+| 1 | [`stdkit-yaml`](crates/yaml) | PyYAML / yaml·js-yaml | ①파서 402/402 · ②로더 in.json 279/279 · ③출력기 왕복(npm yaml·PyYAML) 완료 |
 | 2 | 깨진 JSON 복구·부분 파싱 | json-repair / jsonrepair·partial-json | 예정 |
 | 3 | 여러 모델 토큰 계산 | tiktoken / js-tiktoken | 예정 |
 | 4 | HTML→마크다운·본문 추출 | markdownify·trafilatura / turndown·readability | 예정 |
