@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "stdkit-html"
+version = "0.1.0"
+dependencies = [
+ "stdkit-json",
+]
+
+[[package]]
 name = "stdkit-json"
 version = "0.1.0"
 

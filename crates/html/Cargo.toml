@@ -1,0 +1,16 @@
+[package]
+name = "stdkit-html"
+description = "HTML parsing, HTML to Markdown, and main-content extraction. std only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+# workspace crate, used only by tests to read tool outputs
+stdkit-json = { path = "../json" }
+
+[lints]
+workspace = true
