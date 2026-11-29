@@ -7,7 +7,7 @@ YAML 1.2 (Python `PyYAML`, JS `yaml`/`js-yaml`, Rust `serde_yaml` 계열 대응)
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | ① | 스캐너·파서 → 이벤트 (`Parser`, `parse_events`) | 완료 |
-| ② | 로더: 이벤트 → 값 (core schema) | 예정 |
+| ② | 로더: 이벤트 → 값 (`load`, `load_all`, core schema) | 완료 |
 | ③ | 출력기 | 예정 |
 | ④ | YAML 1.1 호환 옵션 (yes/on, 0777, `<<`) | 예정 |
 
@@ -18,7 +18,24 @@ YAML 1.2 (Python `PyYAML`, JS `yaml`/`js-yaml`, Rust `serde_yaml` 계열 대응)
   - 오류 입력 95개: 오류를 내면 통과. 오류 위치·메시지는 비교하지 않는다.
 - 스위트는 커밋하지 않는다(MIT, `.refs/yaml-test-suite`에 clone). 없으면 테스트 실패,
   `STDKIT_SKIP_SUITE=1`일 때만 건너뜀. 다른 위치는 `YAML_TEST_SUITE=<dir>`.
+- 로더: in.json이 있는 정상 사례 **279 / 279 일치** (in.json 282개 중 3개는 오류 사례 폴더라 제외).
+  비교 코드의 문자열 비교를 일부러 망가뜨리면 37/279로 떨어지는 것을 확인함(비교가 실제로 돈다는 확인).
+- npm `yaml` 2.9.1(core schema)과 평문 스칼라 해석 비교: **81 / 81 같음**
+  (null·bool 철자, 0o/0x, 부동소수, .inf/.nan, i64 넘는 정수, `yes`/`on`은 문자열 등).
 - 성능: 안 잼.
+
+## 로더 규칙
+
+- YAML 1.2.2 core schema. `yes`/`no`/`on`/`off`는 문자열 (PyYAML은 YAML 1.1이라 bool로 읽음).
+- i64를 넘는 정수는 가장 가까운 f64.
+- 중복 키는 오류(npm `yaml`과 같음). `LoadOptions::with_allow_duplicate_keys(true)`면 마지막 값 (PyYAML과 같음).
+- alias 펼치기 노드 수 상한 기본 1,000,000 (`with_max_alias_nodes`), 복사 전에 검사.
+- 컬렉션 중첩 상한 512 (깊은 입력의 처리 시간·스택 보호).
+- core 밖 태그는 `Yaml::Tagged(tag, 값)`으로 둔다. 자기 자신을 가리키는 재귀 alias는 지원하지 않음(오류).
+
+## 의존
+
+외부 crate 0개. dev-dependency는 같은 workspace의 `stdkit-json` 하나(테스트에서 suite의 in.json을 읽는 데만 씀).
 
 ## 구현 메모
 

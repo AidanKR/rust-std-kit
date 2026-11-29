@@ -47,6 +47,10 @@ pub(crate) struct SimpleKey {
     pub(crate) mark: Mark,
 }
 
+/// Maximum nesting of collections (flow levels plus block indentation levels).
+/// Bounds per-token work and stack use on hostile input.
+pub(crate) const MAX_DEPTH: usize = 512;
+
 pub(crate) fn is_blank(c: char) -> bool {
     c == ' ' || c == '\t'
 }
@@ -84,6 +88,10 @@ pub(crate) struct Scanner {
     pub(crate) last_node_line: Option<usize>,
     /// The whitespace right before the current token (same line) contained a tab.
     pub(crate) tab_before: bool,
+    /// Index where the current line starts.
+    line_begin: usize,
+    /// A non-blank char was consumed on the current line.
+    nonblank_on_line: bool,
 }
 
 impl Scanner {
@@ -109,6 +117,8 @@ impl Scanner {
             after_json_node: false,
             flow_is_map: Vec::new(),
             tab_before: false,
+            line_begin: 0,
+            nonblank_on_line: false,
             last_node_line: None,
         })
     }
@@ -135,8 +145,11 @@ impl Scanner {
         if c == '\n' || (c == '\r' && self.ch() != '\n') {
             self.mark.line += 1;
             self.mark.col = 0;
+            self.line_begin = self.mark.index;
+            self.nonblank_on_line = false;
         } else {
             self.mark.col += 1;
+            self.nonblank_on_line |= !is_blank(c) && c != '\r';
         }
     }
 
@@ -154,13 +167,12 @@ impl Scanner {
 
     /// True if only blanks precede the current position on its line.
     pub(crate) fn line_start(&self) -> bool {
-        self.buf[..self.mark.index].iter().rev().take_while(|&&c| !is_break(c)).all(|&c| is_blank(c))
+        !self.nonblank_on_line
     }
 
     /// Number of spaces (not tabs) at the start of the current line.
     pub(crate) fn line_indent_spaces(&self) -> isize {
-        let start = self.buf[..self.mark.index].iter().rposition(|&c| is_break(c)).map_or(0, |i| i + 1);
-        self.buf[start..].iter().take_while(|&&c| c == ' ').count() as isize
+        self.buf[self.line_begin..].iter().take_while(|&&c| c == ' ').count() as isize
     }
 
     pub(crate) fn doc_indicator(&self, marker: &str) -> bool {
@@ -354,6 +366,9 @@ impl Scanner {
         }
         if tab {
             return Err(Error::new("tabs must not be used to indent a block collection", mark));
+        }
+        if self.indents.len() + self.flow_level >= MAX_DEPTH {
+            return Err(Error::new("collections are nested too deeply", mark));
         }
         self.indents.push(self.indent);
         self.indent = col;

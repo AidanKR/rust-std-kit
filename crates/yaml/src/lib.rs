@@ -2,8 +2,10 @@
 //!
 //! YAML 1.2 with only the Rust standard library.
 //!
-//! Stage 1 (this release): a streaming [`Parser`] producing spec-level
-//! [`Event`]s, checked against the official yaml-test-suite.
+//! * [`Parser`] / [`parse_events`] — streaming spec-level [`Event`]s,
+//!   checked against the official yaml-test-suite.
+//! * [`load`] / [`load_all`] — [`Yaml`] values with YAML 1.2 core-schema
+//!   resolution (Python `yaml.safe_load`; note PyYAML follows YAML 1.1).
 //!
 //! ```
 //! use stdkit_yaml::parse_events;
@@ -17,10 +19,14 @@
 mod error;
 mod event;
 mod fetch;
+mod load;
 mod parser;
 mod scan;
 mod scanner;
+mod value;
 
 pub use error::{Error, Mark, Result};
 pub use event::{Event, ScalarStyle};
+pub use load::{load, load_all, load_all_with, LoadOptions};
 pub use parser::{parse_events, Parser};
+pub use value::Yaml;

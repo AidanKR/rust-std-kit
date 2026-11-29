@@ -2,7 +2,7 @@
 
 use crate::error::Result;
 use crate::event::ScalarStyle;
-use crate::scanner::{is_blank, is_blankz, is_breakz, is_flow_ind, Scanner, SimpleKey, Tok, Token};
+use crate::scanner::{is_blank, is_blankz, is_breakz, is_flow_ind, Scanner, SimpleKey, Tok, Token, MAX_DEPTH};
 
 impl Scanner {
     pub(crate) fn fetch_stream_end(&mut self) -> Result<()> {
@@ -38,6 +38,9 @@ impl Scanner {
     }
 
     pub(crate) fn fetch_flow_start(&mut self, tok: Tok) -> Result<()> {
+        if self.flow_level + self.indents.len() >= MAX_DEPTH {
+            return self.err("collections are nested too deeply");
+        }
         self.save_simple_key()?;
         self.simple_keys.push(SimpleKey::default());
         self.flow_is_map.push(tok == Tok::FlowMappingStart);

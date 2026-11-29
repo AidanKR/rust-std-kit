@@ -5,7 +5,7 @@ AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는
 ## 기준
 
 - 모든 crate 루트에 `#![forbid(unsafe_code)]` (workspace lint로도 `unsafe_code = "forbid"`).
-- 외부 crate 의존 0개. dev-dependency도 현재 0개 (추가 시 이유를 여기 적는다).
+- 외부 crate 의존 0개. dev-dependency도 외부 crate는 0개. workspace 내부 crate만 예외: `stdkit-yaml` 테스트가 suite의 in.json을 읽으려고 `stdkit-json`을 씀.
 - 파일당 400줄 목표, 600줄 상한. 공개 항목 전부 rustdoc + 실행되는 doc-test.
 - `cargo test` 전부 통과, `cargo clippy --all-targets -- -D warnings` 경고 0.
 - 정답 대조: 같은 입력을 CPython 표준 라이브러리에 넣은 결과와 비교하는 테스트를 둔다.
@@ -19,7 +19,7 @@ AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는
 
 | # | crate | 대응 (Python / JS) | 상태 |
 |---|-------|------|------|
-| 1 | [`stdkit-yaml`](crates/yaml) | PyYAML / yaml·js-yaml | ① 파서 완료 (yaml-test-suite 402/402) |
+| 1 | [`stdkit-yaml`](crates/yaml) | PyYAML / yaml·js-yaml | ①파서 402/402 · ②로더 in.json 279/279 완료 |
 | 2 | 깨진 JSON 복구·부분 파싱 | json-repair / jsonrepair·partial-json | 예정 |
 | 3 | 여러 모델 토큰 계산 | tiktoken / js-tiktoken | 예정 |
 | 4 | HTML→마크다운·본문 추출 | markdownify·trafilatura / turndown·readability | 예정 |

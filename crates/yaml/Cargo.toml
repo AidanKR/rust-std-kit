@@ -8,5 +8,9 @@ publish.workspace = true
 
 [dependencies]
 
+[dev-dependencies]
+# workspace crate, used only to read the suite's in.json files
+stdkit-json = { path = "../json" }
+
 [lints]
 workspace = true
