@@ -1,4 +1,5 @@
-//! Markdown escaping and code delimiters (turndown's `escapeMarkdown`, code and fence rules).
+//! Markdown escaping and code delimiters (turndown's `escapeMarkdown`, code and fence rules),
+//! and final blank-line tidying.
 
 /// Escapes Markdown syntax in a text node, applying turndown's replacements in order.
 pub(crate) fn escape(s: &str) -> String {
@@ -85,6 +86,36 @@ pub(crate) fn fence_for(code: &str) -> String {
     "`".repeat(size)
 }
 
+/// Empties whitespace-only lines and keeps at most one blank line in a row, outside code fences.
+pub(crate) fn tidy(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut fence: Option<String> = None;
+    let mut blank = false;
+    for line in s.split('\n') {
+        if fence.is_none() {
+            if line.trim().is_empty() {
+                blank = true;
+                continue;
+            }
+            if !out.is_empty() {
+                out.push_str(if blank { "\n\n" } else { "\n" });
+            }
+            blank = false;
+        } else {
+            out.push('\n');
+        }
+        out.push_str(line);
+        let t = line.trim();
+        let ticks = t.bytes().take_while(|&b| b == b'`').count();
+        match &fence {
+            None if ticks >= 3 => fence = Some("`".repeat(ticks)),
+            Some(f) if t == f.as_str() => fence = None,
+            _ => {}
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,6 +130,11 @@ mod tests {
         assert_eq!(escape("+ x"), "\\+ x");
         assert_eq!(escape("> q"), "\\> q");
         assert_eq!(escape("a\\b"), "a\\\\b");
+    }
+
+    #[test]
+    fn tidy_keeps_code() {
+        assert_eq!(tidy("a\n   \n\n\nb\n```\nx\n  \n\n```\nc"), "a\n\nb\n```\nx\n  \n\n```\nc");
     }
 
     #[test]

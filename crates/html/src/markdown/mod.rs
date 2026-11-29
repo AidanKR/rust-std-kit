@@ -7,8 +7,9 @@ mod escape;
 mod whitespace;
 
 use crate::dom::{Document, NodeId, NodeKind};
-use escape::{escape, fence_for, inline_code};
-use whitespace::{BLOCK, MEANINGFUL, VOID, js_ws};
+use escape::{escape, fence_for, inline_code, tidy};
+pub(crate) use whitespace::js_ws;
+use whitespace::{BLOCK, MEANINGFUL, VOID};
 
 /// Converts an HTML string to Markdown.
 ///
@@ -33,11 +34,11 @@ impl Document {
         let mut doc = self.clone();
         drop_unrendered(&mut doc);
         whitespace::collapse(&mut doc, id);
-        let solid = solid(&doc);
+        let solid = solid(&doc, id);
         let conv = Converter { doc: &doc, solid };
         let out = conv.children(id, false);
         let start = out.find(|c| !matches!(c, '\t' | '\r' | '\n')).unwrap_or(out.len());
-        out[start..].trim_end_matches(|c: char| js_ws(c)).to_string()
+        tidy(out[start..].trim_end_matches(|c: char| js_ws(c)))
     }
 }
 
@@ -51,15 +52,22 @@ fn drop_unrendered(doc: &mut Document) {
 }
 
 /// `solid[n]`: the node has non-whitespace text, or is / contains a void or "meaningful" element.
-fn solid(doc: &Document) -> Vec<bool> {
+fn solid(doc: &Document, root: NodeId) -> Vec<bool> {
     let mut solid = vec![false; doc.nodes.len()];
-    for i in (0..doc.nodes.len()).rev() {
-        solid[i] = match &doc.nodes[i].kind {
+    // post-order without recursion: push (node, children_done)
+    let mut stack = vec![(root, false)];
+    while let Some((n, done)) = stack.pop() {
+        if !done {
+            stack.push((n, true));
+            stack.extend(doc.nodes[n.0].children.iter().map(|&c| (c, false)));
+            continue;
+        }
+        solid[n.0] = match &doc.nodes[n.0].kind {
             NodeKind::Text(t) => t.chars().any(|c| !js_ws(c)),
             NodeKind::Element { name, .. } => {
                 VOID.contains(&name.as_str())
                     || MEANINGFUL.contains(&name.as_str())
-                    || doc.nodes[i].children.iter().any(|c| solid[c.0])
+                    || doc.nodes[n.0].children.iter().any(|c| solid[c.0])
             }
             _ => false,
         };
@@ -365,3 +373,4 @@ impl Converter<'_> {
         if left { text.ends_with(' ') } else { text.starts_with(' ') }
     }
 }
+

@@ -1,5 +1,6 @@
-//! Times HTML → Markdown on Mozilla Readability's 130 test pages: this crate, Python
-//! `markdownify` and npm `turndown`, each timed in-process (tool start-up excluded).
+//! Times HTML → Markdown (vs Python `markdownify`, npm `turndown`) and main-content
+//! extraction (vs npm `@mozilla/readability` on jsdom, Python `trafilatura`) on Mozilla
+//! Readability's 130 test pages, each timed in-process (tool start-up excluded).
 //!
 //! `cargo run --release -p stdkit-html --example bench`
 use std::path::{Path, PathBuf};
@@ -39,9 +40,35 @@ fn main() {
     let md = time(&refs.join("json-repair-venv/bin/python"), &["-I", "-c", &py, &list]);
     let module = refs.join("npm-html/node_modules/turndown");
     let td = time(Path::new("node"), &["-e", &js, module.to_str().unwrap(), &list]);
+    let mut ex = f64::MAX;
+    for _ in 0..ROUNDS {
+        let t = Instant::now();
+        let n: usize = html.iter().filter_map(|h| stdkit_html::extract(h)).map(|a| a.text.len()).sum();
+        ex = ex.min(t.elapsed().as_secs_f64());
+        assert!(n > 0);
+    }
+    let rjs = format!(
+        "const m=process.argv[1];const {{JSDOM}}=require(m+'/jsdom');const {{Readability}}=require(m+'/@mozilla/readability');const fs=require('fs');const h=process.argv[2].split('\\n').map(p=>fs.readFileSync(p,'utf8'));let b=1e9;for(let r=0;r<{R2};r++){{const t=process.hrtime.bigint();for(const x of h)new Readability(new JSDOM(x,{{url:'http://fakehost/'}}).window.document).parse();b=Math.min(b,Number(process.hrtime.bigint()-t)/1e9)}}console.log(b)",
+        R2 = 2
+    );
+    let tpy = format!(
+        "import sys,time,trafilatura\nh=[open(p).read() for p in sys.argv[1].split('\\n')]\nb=1e9\nfor _ in range({R2}):\n t=time.perf_counter()\n for x in h: trafilatura.extract(x)\n b=min(b,time.perf_counter()-t)\nprint(b)",
+        R2 = 2
+    );
+    let modules = refs.join("npm-html/node_modules");
+    let rd = time(Path::new("node"), &["-e", &rjs, modules.to_str().unwrap(), &list]);
+    let tf = time(&refs.join("json-repair-venv/bin/python"), &["-I", "-c", &tpy, &list]);
     let mb = bytes as f64 / 1e6;
-    println!("{} pages, {mb:.1} MB, best of {ROUNDS}", pages.len());
-    for (name, s) in [("stdkit-html", best), ("turndown 7.2.5", td), ("markdownify 1.2.4", md)] {
-        println!("{name:18} {:8.1} ms  {:6.1} MB/s  {:5.1}x", s * 1e3, mb / s, s / best);
+    println!("{} pages, {mb:.1} MB; ours best of {ROUNDS}, tools best of 5 (markdown) / 2 (extraction)", pages.len());
+    let rows = [
+        ("to_markdown", "stdkit-html", best, best),
+        ("to_markdown", "turndown 7.2.5", td, best),
+        ("to_markdown", "markdownify 1.2.4", md, best),
+        ("extract", "stdkit-html", ex, ex),
+        ("extract", "readability 0.6.0+jsdom", rd, ex),
+        ("extract", "trafilatura 2.4.0", tf, ex),
+    ];
+    for (task, name, s, base) in rows {
+        println!("{task:12} {name:24} {:8.1} ms  {:6.1} MB/s  {:5.1}x", s * 1e3, mb / s, s / base);
     }
 }

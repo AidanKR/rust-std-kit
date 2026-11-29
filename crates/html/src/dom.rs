@@ -175,4 +175,48 @@ impl Document {
             stack.extend(self.nodes[n.0].children.iter().rev());
         }
     }
+
+    /// Element children (no text or comments).
+    pub(crate) fn elements(&self, id: NodeId) -> Vec<NodeId> {
+        self.nodes[id.0].children.iter().copied().filter(|&c| self.tag(c).is_some()).collect()
+    }
+
+    /// Creates a detached element.
+    pub(crate) fn create(&mut self, name: &str) -> NodeId {
+        let id = NodeId(self.nodes.len());
+        let kind = NodeKind::Element { name: name.to_string(), attrs: Vec::new() };
+        self.nodes.push(Node { kind, parent: None, children: Vec::new() });
+        id
+    }
+
+    /// Removes `id` from its parent (the subtree stays in the arena, unreachable).
+    pub(crate) fn detach(&mut self, id: NodeId) {
+        if let Some(p) = self.nodes[id.0].parent.take() {
+            self.nodes[p.0].children.retain(|&c| c != id);
+        }
+    }
+
+    /// Moves `child` to the end of `parent`'s children.
+    pub(crate) fn append(&mut self, parent: NodeId, child: NodeId) {
+        self.detach(child);
+        self.nodes[child.0].parent = Some(parent);
+        self.nodes[parent.0].children.push(child);
+    }
+
+    /// Puts `new` where `old` is; `old` becomes detached.
+    pub(crate) fn replace(&mut self, old: NodeId, new: NodeId) {
+        self.detach(new);
+        let Some(p) = self.nodes[old.0].parent.take() else { return };
+        if let Some(slot) = self.nodes[p.0].children.iter_mut().find(|c| **c == old) {
+            *slot = new;
+        }
+        self.nodes[new.0].parent = Some(p);
+    }
+
+    /// Renames an element in place.
+    pub(crate) fn set_tag(&mut self, id: NodeId, tag: &str) {
+        if let NodeKind::Element { name, .. } = &mut self.nodes[id.0].kind {
+            *name = tag.to_string();
+        }
+    }
 }
