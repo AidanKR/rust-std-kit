@@ -21,7 +21,7 @@ AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는
 |---|-------|------|------|
 | 1 | [`stdkit-yaml`](crates/yaml) | PyYAML / yaml·js-yaml | 완료: 파서 402/402 · 로더 in.json 279/279 · 출력기 왕복 · YAML 1.1 모드(PyYAML 98/98) |
 | 2 | [`stdkit-json-repair`](crates/json-repair) 깨진 JSON 복구·부분 파싱 | json-repair / jsonrepair·partial-json | 완료: (a) 복구 (도구 일치 71/71) · (b) 부분 파싱 (도구 일치 250/250) |
-| 3 | 여러 모델 토큰 계산 | tiktoken / js-tiktoken | 예정 |
+| 3 | [`stdkit-tokenizer`](crates/tokenizer) 여러 모델 토큰 계산 | tiktoken / js-tiktoken | ① OpenAI o200k·cl100k 완료 (tiktoken 일치 3,049/3,049) · ②③ 예정 |
 | 4 | HTML→마크다운·본문 추출 | markdownify·trafilatura / turndown·readability | 예정 |
 | 5 | diff·patch 퍼지 적용 | unidiff·diff-match-patch / diff | 예정 |
 | 6 | 퍼지 문자열 매칭 | rapidfuzz / fuse.js | 예정 |
@@ -32,7 +32,7 @@ AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는
 
 보관: [`stdkit-json`](crates/json) — 이전 목록 1번(JSON 파싱·직렬화). 완료 상태로 둔다.
 
-대조용 외부 자료는 `.refs/`(git 제외)에 둔다: yaml-test-suite, npm `yaml` 2.9.1, PyYAML 6.0.3 venv, json-repair 0.64.9·partial-json-parser 0.2.1.1.post7 venv(Python 3.12), npm `jsonrepair` 3.15.0, npm `partial-json` 0.1.7.
+대조용 외부 자료는 `.refs/`(git 제외)에 둔다: yaml-test-suite, npm `yaml` 2.9.1, PyYAML 6.0.3 venv, json-repair 0.64.9·partial-json-parser 0.2.1.1.post7 venv(Python 3.12), npm `jsonrepair` 3.15.0, npm `partial-json` 0.1.7, OpenAI `.tiktoken` 2개·HF `tokenizer.json` 3개, tiktoken 0.14.0·tokenizers 0.23.3(같은 3.12 venv).
 
 ## 실행
 

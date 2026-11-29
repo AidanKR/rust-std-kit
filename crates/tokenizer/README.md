@@ -1,0 +1,40 @@
+# stdkit-tokenizer
+
+여러 모델의 토큰 계산 (Python `tiktoken`, Hugging Face `tokenizers` 대응). 표준 라이브러리만 사용.
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| ① | OpenAI `o200k_base`·`cl100k_base` (`Tiktoken`, `Encoding`) | 완료 |
+| ② | HF `tokenizer.json` byte-level BPE (Qwen) | 예정 |
+| ③ | sentencepiece 계열 BPE (Mistral·Phi) | 예정 |
+
+## 모델별 공개 상태 (2026-11-29 실측)
+
+| 모델 | 로컬 토크나이저 | 비고 |
+|---|---|---|
+| OpenAI GPT-4o/4.1/5, o1/o3/o4 (`o200k_base`), GPT-4/3.5 (`cl100k_base`) | 공개 (openaipublic.blob) | tiktoken 코드는 MIT. 인코딩 파일 자체의 라이선스 표기는 못 찾음 → 저장소에 넣지 않고 경로로 읽음 |
+| Qwen2.5/Qwen3 | 공개, Apache-2.0 | ②에서 |
+| Mistral-7B v0.3 | 공개, Apache-2.0 | ③에서 |
+| Phi-3.5-mini | 공개, MIT | ③에서 |
+| DeepSeek-V3 | 공개 | LICENSE-CODE·LICENSE-MODEL 중 토크나이저가 어느 쪽인지 표기 없음 |
+| Llama 3.x, Gemma 2/3 | HF gated (로그인·라이선스 동의 필요, 요청 시 401) | 받지 않음 |
+| Claude | **공개 안 됨** (현재 모델용 로컬 토크나이저 확인 못 함) | Anthropic 토큰 계산 API(`count_tokens`)를 쓴다. npm `@anthropic-ai/tokenizer` 0.0.4는 마지막 릴리스 2023-07-05, 대상 모델 표기 없음 → 근사치 만들지 않음 |
+
+## 구현
+
+- 분할: tiktoken 0.14.0의 정규식(`pat_str`)을 정규식 엔진 없이 손으로 옮긴 매처. 왼쪽 우선·greedy·possessive 규칙을 그대로 따른다
+  (예: `\s+(?!\S)`, `\s*[\r\n]+`의 되돌림, cl100k의 possessive 접두, `(?i)`의 `ſ`(U+017F)).
+- Unicode 일반 범주 표: `tools/gen_unicode.py`로 Python 3.12.15 `unicodedata`(**Unicode 15.0.0**)에서 생성한 `src/split/unicode.rs`.
+- BPE: tiktoken `_byte_pair_merge`와 같은 순서(가장 낮은 rank 쌍부터, 같으면 왼쪽).
+- 특수 토큰: `encode_with_special`(= `allowed_special="all"`), `encode_ordinary`는 특수 토큰을 일반 텍스트로.
+- 모델 이름 → 인코딩: tiktoken 0.14.0 `model.py` 표를 순서 그대로 (`src/models.rs`).
+
+## 대조 (2026-11-29 실측, tiktoken 0.14.0 + 실제 `.tiktoken` 파일, SHA-256 = tiktoken의 expected_hash)
+
+- 코퍼스 3,049개(다국어·코드·공백 경계·축약형·특수 토큰·무작위 문자열·전 평면 무작위 코드포인트):
+  o200k_base·cl100k_base 모두 **3,049 / 3,049 토큰 id 완전 일치** (`encode_ordinary`, `encode(allowed_special="all")` 둘 다).
+- 더 새 Unicode(Python `regex` 2026.11.25)와 우리 15.0 표가 범주를 다르게 보는 코드포인트 22,615개로 만든 67,845개 텍스트:
+  두 인코딩 모두 **67,845 / 67,845 일치**. 즉 tiktoken 0.14.0도 이 글자들을 15.0 표와 같게 나눈다(실측).
+- 디코드 왕복: 모든 코퍼스에서 원문 바이트와 같음.
+- 모델 이름 36개: `encoding_name_for_model`과 전부 같음.
+- 성능: 안 잼.
