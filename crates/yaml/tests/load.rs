@@ -75,3 +75,16 @@ fn nesting_is_limited_to_512() {
     let block: String = (0..600).map(|i| format!("{}- \n", "  ".repeat(i))).collect();
     assert!(load(&block).unwrap_err().message().contains("nested too deeply"));
 }
+
+#[test]
+fn duplicate_keys_by_value_equality() {
+    use stdkit_yaml::load;
+    for dup in ["a: 1\na: 2", "1: x\n1: y", "0.0: x\n-0.0: y", "[1, 2]: x\n[1, 2]: y", "{a: 1}: x\n{a: 1}: y", "~: x\nnull: y"] {
+        assert!(load(dup).is_err(), "{dup:?} should be a duplicate");
+    }
+    for ok in ["1: x\n'1': y", "1: x\n1.0: y", ".nan: x\n.nan: y", "[1]: x\n[2]: y", "true: x\n'true': y"] {
+        assert!(load(ok).is_ok(), "{ok:?} should load");
+    }
+    let many: String = (0..50_000).map(|i| format!("k{i}: {i}\n")).collect();
+    assert_eq!(load(&many).unwrap().as_map().unwrap().len(), 50_000);
+}

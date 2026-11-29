@@ -79,13 +79,30 @@ pub fn repair(text: &str) -> Result<String, RepairError> {
 /// assert_eq!(v.to_string(), r#"[{"a":1},{"b":2}]"#);
 /// ```
 pub fn repair_value(text: &str) -> Result<Value, RepairError> {
+    // Valid JSON is returned as is (also when its strings contain ``` or comment-like text).
+    if let Ok(v) = stdkit_json::from_str(text) {
+        return Ok(v);
+    }
     let body = strip_fences(text);
     repair::Repairer::new(body).top()
 }
 
+/// Byte offset of the first ``` that starts a line (after optional spaces or tabs), as Markdown fences do.
+fn find_fence(text: &str) -> Option<usize> {
+    let mut from = 0;
+    while let Some(i) = text[from..].find("```").map(|i| i + from) {
+        let line_start = text[..i].rfind('\n').map_or(0, |n| n + 1);
+        if text[line_start..i].bytes().all(|b| b == b' ' || b == b'\t') {
+            return Some(i);
+        }
+        from = i + 3;
+    }
+    None
+}
+
 /// The content of the first Markdown code fence, when the JSON is inside one.
 fn strip_fences(text: &str) -> &str {
-    let Some(open) = text.find("```") else { return text };
+    let Some(open) = find_fence(text) else { return text };
     // A fence after the JSON (`{...}\n```) is just trailing junk.
     if text[..open].contains(['{', '[']) {
         return &text[..open];
@@ -93,7 +110,7 @@ fn strip_fences(text: &str) -> &str {
     let after = &text[open + 3..];
     let body_start = after.find('\n').map_or(after.len(), |i| i + 1);
     let body = &after[body_start..];
-    match body.find("```") {
+    match find_fence(body) {
         Some(end) => &body[..end],
         None => body,
     }

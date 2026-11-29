@@ -2,6 +2,24 @@
 
 AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는 라이브러리를 **Rust 표준 라이브러리만으로** 구현하는 cargo workspace.
 
+## 바로 쓰기
+
+| 할 일 | 한 줄 | 기준 도구 대비 속도 (실측, 각 crate README) |
+|---|---|---|
+| YAML 읽기·쓰기 | `stdkit_yaml::load(s)?` / `dump(&y)` | PyYAML libyaml보다 10.2배 빠름 |
+| 깨진 LLM JSON 고치기 | `stdkit_json_repair::repair_value(s)?` | json-repair보다 2.5~16배 빠름 |
+| 토큰 세기 | `stdkit_tokenizer::count("gpt-4o", s)?` | tiktoken보다 1.86배 빠름 |
+| HTML → 마크다운 | `stdkit_html::to_markdown(s)` | turndown보다 6.2배 빠름 |
+| 웹페이지 본문만 | `stdkit_html::extract(s)` | readability+jsdom보다 20.9배 빠름 |
+| JSON | `stdkit_json::from_str(s)?` / `to_string(&v)` | Python json(C)보다 1.6배 빠름 |
+
+```toml
+[dependencies]
+stdkit-html = { git = "<이 저장소>", package = "stdkit-html" }   # 외부 의존 0개. 빈 상태 release 빌드 0.6~1.4초(crate별, 2026-11-29 실측)
+```
+
+각 crate README 맨 앞의 사용법은 113~151토큰(o200k 기준)이다.
+
 ## 기준
 
 - 모든 crate 루트에 `#![forbid(unsafe_code)]` (workspace lint로도 `unsafe_code = "forbid"`).

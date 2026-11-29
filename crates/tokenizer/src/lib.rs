@@ -22,13 +22,16 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod auto;
 mod bpe;
 mod encoding;
 mod hf;
 mod models;
 mod normalize;
+mod sha256;
 mod split;
 
+pub use auto::{cache_dirs, count, for_model};
 pub use bpe::{Encoding, LoadError, Tiktoken};
 pub use hf::{HfError, HfTokenizer};
 

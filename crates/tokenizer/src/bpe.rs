@@ -25,6 +25,20 @@ pub enum LoadError {
         /// What is wrong.
         msg: &'static str,
     },
+    /// The name is neither a known OpenAI model nor an encoding name.
+    UnknownModel(String),
+    /// No vocabulary file in the searched places.
+    NotFound {
+        /// Encoding name, e.g. `o200k_base`.
+        encoding: &'static str,
+        /// Paths tried.
+        searched: Vec<std::path::PathBuf>,
+    },
+    /// The file's SHA-256 differs from tiktoken's expected hash.
+    HashMismatch {
+        /// The file read.
+        path: std::path::PathBuf,
+    },
 }
 
 impl fmt::Display for LoadError {
@@ -32,6 +46,13 @@ impl fmt::Display for LoadError {
         match self {
             LoadError::Io(e) => write!(f, "cannot read encoding file: {e}"),
             LoadError::Format { line, msg } => write!(f, "line {line}: {msg}"),
+            LoadError::UnknownModel(m) => write!(f, "unknown OpenAI model or encoding: {m}"),
+            LoadError::NotFound { encoding, searched } => write!(
+                f,
+                "{encoding} vocabulary not found (tried {searched:?}); run Python tiktoken once, or download \
+                 https://openaipublic.blob.core.windows.net/encodings/{encoding}.tiktoken into $TIKTOKEN_CACHE_DIR"
+            ),
+            LoadError::HashMismatch { path } => write!(f, "{}: SHA-256 differs from tiktoken's expected hash", path.display()),
         }
     }
 }

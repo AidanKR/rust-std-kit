@@ -2,6 +2,30 @@
 
 여러 모델의 토큰 계산 (Python `tiktoken`, Hugging Face `tokenizers` 대응). 표준 라이브러리만 사용.
 
+```rust
+let n = stdkit_tokenizer::count("gpt-4o", text)?;   // OpenAI 모델 이름 또는 "o200k_base"
+let hf = stdkit_tokenizer::HfTokenizer::from_file("tokenizer.json")?;
+let m = hf.count(text);                             // Qwen·Mistral·Phi 등 HF BPE
+```
+
+- `count`는 tiktoken이 어휘 파일을 캐시하는 곳을 tiktoken과 같은 순서로 찾는다.
+  - 순서: `$TIKTOKEN_CACHE_DIR` → `$DATA_GYM_CACHE_DIR` → `<임시 폴더>/data-gym-cache`.
+  - 파일의 SHA-256을 tiktoken의 기대값과 비교해 확인한다.
+  - 프로세스당 한 번만 읽는다.
+  - 파일이 없으면 받을 주소를 담은 오류를 돌려준다. 네트워크에는 직접 접속하지 않는다.
+- Claude 모델은 공개된 로컬 토크나이저가 없다. Anthropic의 토큰 계산 API를 써야 한다.
+
+속도: Readability 테스트 페이지 130개의 원본 HTML(25.7MB)을 텍스트로 넣은 기준. 측정 명령은 `cargo run --release -p stdkit-tokenizer --example bench`, 2026-11-29, M2 Air.
+- 단일 스레드, 3회 중 최고 기록.
+- 토큰 합계는 두 도구와 같다(o200k 6,923,013 / qwen 7,791,590).
+
+| | stdkit | 기준 도구 |
+|---|---|---|
+| o200k_base 로드(SHA-256 확인 포함) | 74.2ms | tiktoken 137.9ms (1.86배) |
+| o200k_base 세기 | 591.9ms | tiktoken 1,103ms (1.86배) |
+| Qwen2.5 tokenizer.json 로드 | 84.5ms | HF tokenizers 120.9ms (1.43배) |
+| Qwen2.5 세기 | 4,671ms | HF tokenizers 8,128ms (1.74배) |
+
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | ① | OpenAI `o200k_base`·`cl100k_base` (`Tiktoken`, `Encoding`) | 완료 |

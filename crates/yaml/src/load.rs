@@ -164,7 +164,48 @@ pub fn load_all_with(input: &str, opts: &LoadOptions) -> Result<Vec<Yaml>> {
 
 enum Frame {
     Seq { anchor: Option<String>, tag: Option<String>, items: Vec<Yaml> },
-    Map { anchor: Option<String>, tag: Option<String>, entries: Vec<(Yaml, Yaml)>, key: Option<Yaml> },
+    Map { anchor: Option<String>, tag: Option<String>, entries: Vec<(Yaml, Yaml)>, key: Option<Yaml>, index: KeyIndex },
+}
+
+/// Finds an equal key among a mapping's entries without scanning them all: scalar keys by
+/// hash, other keys (sequences, mappings, tagged nodes, NaN) by a scan of those only.
+#[derive(Default)]
+struct KeyIndex {
+    scalars: HashMap<u64, Vec<usize>>,
+    others: Vec<usize>,
+}
+
+fn scalar_hash(k: &Yaml) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    match k {
+        Yaml::Null => 0u8.hash(&mut h),
+        Yaml::Bool(b) => (1u8, b).hash(&mut h),
+        Yaml::Int(i) => (2u8, i).hash(&mut h),
+        // `==` on floats: 0.0 == -0.0, NaN never equal (so it goes to `others`, and never matches)
+        Yaml::Float(f) if f.is_nan() => return None,
+        Yaml::Float(f) => (3u8, if *f == 0.0 { 0 } else { f.to_bits() }).hash(&mut h),
+        Yaml::String(s) => (4u8, s).hash(&mut h),
+        _ => return None,
+    }
+    Some(h.finish())
+}
+
+impl KeyIndex {
+    fn find(&self, entries: &[(Yaml, Yaml)], k: &Yaml) -> Option<usize> {
+        let cands = match scalar_hash(k) {
+            Some(h) => self.scalars.get(&h).map_or(&[][..], Vec::as_slice),
+            None => &self.others[..],
+        };
+        cands.iter().copied().find(|&i| entries[i].0 == *k)
+    }
+
+    fn push(&mut self, k: &Yaml, i: usize) {
+        match scalar_hash(k) {
+            Some(h) => self.scalars.entry(h).or_default().push(i),
+            None => self.others.push(i),
+        }
+    }
 }
 
 struct Loader {
@@ -215,7 +256,7 @@ impl Loader {
                 Ok(())
             }
             Event::MappingStart { anchor, tag, .. } => {
-                self.stack.push(Frame::Map { anchor, tag, entries: Vec::new(), key: None });
+                self.stack.push(Frame::Map { anchor, tag, entries: Vec::new(), key: None, index: KeyIndex::default() });
                 Ok(())
             }
             Event::SequenceEnd | Event::MappingEnd => {
@@ -249,17 +290,18 @@ impl Loader {
         match self.stack.last_mut() {
             None => self.docs.push(plain(node)),
             Some(Frame::Seq { items, .. }) => items.push(plain(node)),
-            Some(Frame::Map { entries, key, .. }) => match key.take() {
+            Some(Frame::Map { entries, key, index, .. }) => match key.take() {
                 None => *key = Some(node),
                 Some(k) => {
                     let node = plain(node);
                     let is_merge = matches!(&k, Yaml::Tagged(t, _) if t == MERGE_TAG);
-                    if let Some(i) = entries.iter().position(|(e, _)| *e == k).filter(|_| !is_merge) {
+                    if let Some(i) = index.find(entries, &k).filter(|_| !is_merge) {
                         if !self.opts.allow_duplicate_keys {
                             return Err(Error::new("duplicate mapping key", mark));
                         }
                         entries[i].1 = node;
                     } else {
+                        index.push(&k, entries.len());
                         entries.push((k, node));
                     }
                 }

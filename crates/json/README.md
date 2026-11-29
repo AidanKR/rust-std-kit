@@ -2,6 +2,19 @@
 
 JSON 파싱·직렬화 (Go `encoding/json`, Python `json`). 표준 라이브러리만 사용.
 
+```rust
+let v = stdkit_json::from_str(text)?;          // 엄격 파싱, 오류에 줄·칸
+let n = v["model"]["vocab"]["hello"].as_i64(); // 없는 키는 Null
+let s = stdkit_json::to_string(&v);            // 압축. to_string_pretty = 2칸 들여쓰기
+```
+
+속도: HF `tokenizer.json` 3개(10.8MB) 기준. 측정 명령은 `cargo run --release -p stdkit-json --example bench`, 2026-11-29, M2 Air. 압축 출력 크기는 세 도구 모두 7,150,003바이트로 같다.
+
+| | stdkit | Python `json`(C 가속) | node |
+|---|---|---|---|
+| 파싱 | 40.9ms | 63.6ms (1.55배) | 43.6ms (1.07배) |
+| 직렬화 | 23.5ms | 38.1ms (1.62배) | 44.1ms (1.88배) |
+
 - `from_str` / `from_slice` — RFC 8259 엄격 파싱, 줄·칸 위치가 있는 오류, 깊이 제한(기본 512).
 - `to_string`(압축) / `to_string_pretty`(2칸) / `to_string_with(SerializeOptions)` —
   Python `json.dumps`의 `indent`·`separators`·`ensure_ascii`·`sort_keys`와 같은 출력.

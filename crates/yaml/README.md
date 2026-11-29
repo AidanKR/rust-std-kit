@@ -2,6 +2,22 @@
 
 YAML 1.2 (Python `PyYAML`, JS `yaml`/`js-yaml`, Rust `serde_yaml` 계열 대응). 표준 라이브러리만 사용.
 
+```rust
+let y = stdkit_yaml::load(text)?;               // YAML 1.2 core schema. 여러 문서는 load_all
+let port = y["server"]["port"].as_i64();        // 없는 키는 Null
+let out = stdkit_yaml::dump(&y);                // block style
+```
+
+속도: Phi-3.5 `tokenizer.json`을 PyYAML `safe_dump`으로 바꾼 1.4MB 문서 기준. 측정 명령은 `cargo run --release -p stdkit-yaml --example bench`, 2026-11-29, M2 Air. `model.vocab` 항목 수는 세 도구 모두 32,000개.
+
+| stdkit | PyYAML `CSafeLoader`(libyaml) | npm `yaml` 2.9.1 | PyYAML `SafeLoader`(순수 Python) |
+|---|---|---|---|
+| 41.1ms | 419.7ms (10.2배) | 5,159ms (126배) | 4,182ms (102배) |
+
+- 이 측정을 하다가 로더의 중복 키 검사가 항목 수의 제곱에 비례하는 것을 발견해 고쳤다.
+  - 고치기 전에는 985ms로, `CSafeLoader`보다 2배 느렸다.
+  - 지금은 스칼라 키를 해시로 찾는다. 키가 같은지 판정하는 규칙은 그대로다.
+
 ## 단계
 
 | 단계 | 내용 | 상태 |

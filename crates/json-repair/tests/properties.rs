@@ -100,3 +100,15 @@ fn nesting_limit() {
     assert_eq!(repair(&"[".repeat(100_000)), Err(RepairError::TooDeep));
     assert_eq!(repair(&"{\"a\":".repeat(100_000)), Err(RepairError::TooDeep));
 }
+
+/// Backticks, `//`, `#` inside strings are data, not fences or comments (found on a real
+/// tokenizer.json whose vocabulary has the key "▁```").
+#[test]
+fn fence_and_comment_text_inside_strings() {
+    use stdkit_json_repair::repair;
+    let valid = r#"{"▁```": 1, "url": "http://x/#a", "c": "/* not */", "d": "```json\n{}\n```"}"#;
+    assert_eq!(repair(valid).unwrap(), stdkit_json::to_string(&stdkit_json::from_str(valid).unwrap()));
+    assert_eq!(repair(r#"{"a": "x```y", "b": [1"#).unwrap(), r#"{"a":"x```y","b":[1]}"#);
+    assert_eq!(repair("Here:\n```json\n{\"a\": \"```\"}\n```\nbye").unwrap(), r#"{"a":"```"}"#);
+    assert_eq!(repair("{\"a\": 1}\n```").unwrap(), r#"{"a":1}"#);
+}

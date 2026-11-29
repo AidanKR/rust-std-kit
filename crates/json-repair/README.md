@@ -2,6 +2,28 @@
 
 LLM이 내놓는 깨진 JSON 복구 (Python `json-repair`, npm `jsonrepair` 대응). 표준 라이브러리만 사용.
 
+```rust
+let v = stdkit_json_repair::repair_value(llm_output)?;   // 값으로 받기
+let s = stdkit_json_repair::repair(llm_output)?;         // 압축 JSON 문자열로 받기
+let p = stdkit_json_repair::parse_partial(stream_so_far, &Default::default())?; // 스트리밍 중인 앞부분
+```
+
+속도: Mistral `tokenizer.json`(2.0MB) 기준. 측정 명령은 `cargo run --release -p stdkit-json-repair --example bench`, 2026-11-29, M2 Air. 3회 중 최고 기록.
+
+| 입력 | stdkit | json-repair 0.64.9 | jsonrepair 3.15.0 |
+|---|---|---|---|
+| 올바른 JSON | 7.1ms | 17.8ms (2.5배) | 58.8ms (8.3배) |
+| 60% 지점에서 자른 JSON | 16.3ms | 260.9ms (16.1배) | 31.5ms (1.9배) |
+
+- 출력 크기
+  - 올바른 JSON: 셋 다 1,234,862바이트.
+  - 자른 JSON: 우리와 jsonrepair가 752,340바이트, json-repair는 752,262바이트.
+- 이 측정을 하다가 버그를 발견해 고쳤다.
+  - 증상: 문자열 안에 ```가 있으면(어휘 키 `"▁```"`) 코드 펜스로 보고 거기서 잘랐다.
+  - 수정 1: 엄격한 JSON으로 읽히는 입력은 그대로 돌려준다.
+  - 수정 2: 펜스는 줄 맨 앞에 있는 ```만 인정한다.
+  - 회귀 테스트를 추가했다.
+
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | (a) | 복구: `repair`, `repair_value` | 완료 |
