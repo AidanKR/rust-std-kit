@@ -20,7 +20,7 @@ AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는
 | # | crate | 대응 (Python / JS) | 상태 |
 |---|-------|------|------|
 | 1 | [`stdkit-yaml`](crates/yaml) | PyYAML / yaml·js-yaml | 완료: 파서 402/402 · 로더 in.json 279/279 · 출력기 왕복 · YAML 1.1 모드(PyYAML 98/98) |
-| 2 | [`stdkit-json-repair`](crates/json-repair) 깨진 JSON 복구·부분 파싱 | json-repair / jsonrepair·partial-json | (a) 복구 완료 (도구 일치 71/71) · (b) 예정 |
+| 2 | [`stdkit-json-repair`](crates/json-repair) 깨진 JSON 복구·부분 파싱 | json-repair / jsonrepair·partial-json | (a) 복구 완료 (도구 일치 71/71) · (b) 부분 파싱 구현, 외부 대조 대기 |
 | 3 | 여러 모델 토큰 계산 | tiktoken / js-tiktoken | 예정 |
 | 4 | HTML→마크다운·본문 추출 | markdownify·trafilatura / turndown·readability | 예정 |
 | 5 | diff·patch 퍼지 적용 | unidiff·diff-match-patch / diff | 예정 |

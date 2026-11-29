@@ -5,7 +5,7 @@ LLM이 내놓는 깨진 JSON 복구 (Python `json-repair`, npm `jsonrepair` 대�
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | (a) | 복구: `repair`, `repair_value` | 완료 |
-| (b) | 스트리밍 부분 파싱 | 예정 (대조 도구 partial-json-parser·partial-json 다운로드 승인 대기) |
+| (b) | 스트리밍 부분 파싱: `StreamParser`, `parse_partial` | 구현·자체 테스트 완료. 외부 도구 대조는 다운로드 확인 대기 |
 
 ## 고치는 것
 
@@ -39,6 +39,21 @@ Markdown 코드펜스와 앞뒤 설명문, `//` `/* */` `#` 주석, 작은따옴
 | `\x41` | `A` | json-repair |
 | `\q` (모르는 이스케이프) | 역슬래시 유지 | json-repair (데이터 보존) |
 | 백틱 문자열 | 안의 텍스트 | jsonrepair |
+
+## 부분 파싱 (b)
+
+엄격한 JSON 문법으로 앞부분만 온 텍스트를 읽어 지금까지의 값을 낸다. 열린 `[` `{`는 닫아 준다.
+키만 왔거나 `:` 뒤 값이 아직 없는 멤버는 뺀다. 앞부분으로도 JSON이 될 수 없으면 `PartialError`(위치 포함).
+옵션 `PartialOptions`: 미완성 문자열(`strings`), 끝에 걸린 숫자(`numbers`), 시작된 `true`/`false`/`null`(`literals`)을
+넣을지. 셋 다 끄면 화면에 보여도 다시 바뀌지 않는 값만 나온다(안정 모드).
+
+자체 테스트 (2026-11-29 실측):
+- 올바른 JSON 600개의 모든 앞부분(글자 단위): 오류 0, 끝까지 받으면 원래 값과 같음.
+- 안정 모드: 같은 600개에서 앞부분이 길어질 때 값이 줄거나 바뀌지 않고 자라기만 함.
+- `StreamParser`에 1~8글자씩 나눠 넣은 결과 = 같은 앞부분을 `parse_partial`한 결과 (200개).
+- 잘못된 앞부분 14개는 오류, 올바른 앞부분 17개는 통과.
+- `StreamParser::push`는 매번 전체를 다시 읽는다(조각 수 × 길이). 성능: 안 잼.
+- 외부 대조(partial-json-parser 0.2.1.1.post7, npm partial-json 0.1.7): 아직 안 함 — 다운로드 확인 대기.
 
 ## 그 밖의 테스트
 

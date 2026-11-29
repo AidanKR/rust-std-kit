@@ -9,6 +9,10 @@
 //! missing commas, truncated output (missing quotes and brackets), raw line
 //! breaks inside strings, `"a" + "b"` concatenation, `...` placeholders.
 //!
+//! For text that is still streaming in, [`StreamParser`] / [`parse_partial`]
+//! give the value so far under strict JSON rules (Python `partial-json-parser`,
+//! npm `partial-json`).
+//!
 //! ```
 //! use stdkit_json_repair::repair;
 //! let llm = "Sure! Here it is:\n```json\n{name: 'kit', tags: ['a', 'b',], ok: True, // done\n";
@@ -17,7 +21,10 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod partial;
 mod repair;
+
+pub use partial::{parse_partial, PartialError, PartialOptions, StreamParser};
 
 use std::fmt;
 
