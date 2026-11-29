@@ -1,6 +1,6 @@
 # rust-std-kit
 
-Go·Python 표준 라이브러리에는 있고 Rust `std`에는 없는 기능을 **Rust 표준 라이브러리만으로** 구현하는 cargo workspace.
+AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는 라이브러리를 **Rust 표준 라이브러리만으로** 구현하는 cargo workspace.
 
 ## 기준
 
@@ -15,18 +15,24 @@ Go·Python 표준 라이브러리에는 있고 Rust `std`에는 없는 기능을
 
 ## crate 현황
 
-| # | crate | 대응 | 상태 |
+목록은 2026-11-29 확정본: AI 에이전트가 많이 찾는데 Rust에는 아직 정해진 표준이 없는 10개.
+
+| # | crate | 대응 (Python / JS) | 상태 |
 |---|-------|------|------|
-| 1 | [`stdkit-json`](crates/json) | Go `encoding/json`, Python `json` | 완료 |
-| 2 | base64·hex | Go `encoding/base64`·`hex`, Python `base64`·`binascii` | 예정 |
-| 3 | 해시 sha256·sha1·md5·crc32 | Go `crypto/*`·`hash/crc32`, Python `hashlib`·`zlib.crc32` | 예정 |
-| 4 | 명령줄 인자 파서 | Go `flag`, Python `argparse` | 예정 |
-| 5 | 날짜·시간 RFC3339 | Go `time`, Python `datetime` | 예정 |
-| 6 | 정규식 | Go `regexp`, Python `re` | 예정 |
-| 7 | csv | Go `encoding/csv`, Python `csv` | 예정 |
-| 8 | url | Go `net/url`, Python `urllib.parse` | 예정 |
-| 9 | gzip·deflate | Go `compress/gzip`, Python `gzip`·`zlib` | 예정 |
-| 10 | HTTP/1.1 최소판 | Go `net/http`, Python `http.server` | 예정 |
+| 1 | [`stdkit-yaml`](crates/yaml) | PyYAML / yaml·js-yaml | ① 파서 완료 (yaml-test-suite 402/402) |
+| 2 | 깨진 JSON 복구·부분 파싱 | json-repair / jsonrepair·partial-json | 예정 |
+| 3 | 여러 모델 토큰 계산 | tiktoken / js-tiktoken | 예정 |
+| 4 | HTML→마크다운·본문 추출 | markdownify·trafilatura / turndown·readability | 예정 |
+| 5 | diff·patch 퍼지 적용 | unidiff·diff-match-patch / diff | 예정 |
+| 6 | 퍼지 문자열 매칭 | rapidfuzz / fuse.js | 예정 |
+| 7 | JSON 질의 (JSONPath RFC 9535·JMESPath) | jmespath·jsonpath-ng / jsonpath-plus | 예정 |
+| 8 | 날짜 자연어 파싱 | dateparser / chrono-node | 예정 |
+| 9 | 텍스트 분할 (RAG) | langchain-text-splitters | 예정 |
+| 10 | 문자 인코딩 감지 | charset-normalizer·chardet / jschardet | 예정 |
+
+보관: [`stdkit-json`](crates/json) — 이전 목록 1번(JSON 파싱·직렬화). 완료 상태로 둔다.
+
+대조용 외부 자료는 `.refs/`(git 제외)에 둔다: yaml-test-suite, npm `yaml` 2.9.1, PyYAML 6.0.3 venv.
 
 ## 실행
 
