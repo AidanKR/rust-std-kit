@@ -29,6 +29,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "stdkit-jsonquery"
+version = "0.1.0"
+dependencies = [
+ "stdkit-json",
+]
+
+[[package]]
 name = "stdkit-tokenizer"
 version = "0.1.0"
 dependencies = [
