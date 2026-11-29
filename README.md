@@ -5,7 +5,7 @@ AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는
 ## 기준
 
 - 모든 crate 루트에 `#![forbid(unsafe_code)]` (workspace lint로도 `unsafe_code = "forbid"`).
-- 외부 crate 의존 0개. dev-dependency도 외부 crate는 0개. workspace 내부 crate만 예외: `stdkit-yaml` 테스트가 suite의 in.json을 읽으려고 `stdkit-json`을 씀.
+- 외부 crate 의존 0개. dev-dependency도 외부 crate는 0개. workspace 내부 crate만 쓴다: `stdkit-json`을 `stdkit-yaml`(테스트), `stdkit-json-repair`, `stdkit-tokenizer`(tokenizer.json 읽기)가 씀.
 - 파일당 400줄 목표, 600줄 상한. 공개 항목 전부 rustdoc + 실행되는 doc-test.
 - `cargo test` 전부 통과, `cargo clippy --all-targets -- -D warnings` 경고 0.
 - 정답 대조: 같은 입력을 CPython 표준 라이브러리에 넣은 결과와 비교하는 테스트를 둔다.
@@ -21,7 +21,7 @@ AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는
 |---|-------|------|------|
 | 1 | [`stdkit-yaml`](crates/yaml) | PyYAML / yaml·js-yaml | 완료: 파서 402/402 · 로더 in.json 279/279 · 출력기 왕복 · YAML 1.1 모드(PyYAML 98/98) |
 | 2 | [`stdkit-json-repair`](crates/json-repair) 깨진 JSON 복구·부분 파싱 | json-repair / jsonrepair·partial-json | 완료: (a) 복구 (도구 일치 71/71) · (b) 부분 파싱 (도구 일치 250/250) |
-| 3 | [`stdkit-tokenizer`](crates/tokenizer) 여러 모델 토큰 계산 | tiktoken / js-tiktoken | ① OpenAI o200k·cl100k 완료 (tiktoken 일치 3,049/3,049) · ②③ 예정 |
+| 3 | [`stdkit-tokenizer`](crates/tokenizer) 여러 모델 토큰 계산 | tiktoken / js-tiktoken | 완료: OpenAI o200k·cl100k (tiktoken 일치) · Qwen·Mistral·Phi tokenizer.json (HF tokenizers 일치) · Claude는 공개 토크나이저 없음 |
 | 4 | HTML→마크다운·본문 추출 | markdownify·trafilatura / turndown·readability | 예정 |
 | 5 | diff·patch 퍼지 적용 | unidiff·diff-match-patch / diff | 예정 |
 | 6 | 퍼지 문자열 매칭 | rapidfuzz / fuse.js | 예정 |

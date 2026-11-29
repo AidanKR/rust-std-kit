@@ -7,6 +7,8 @@
 //!   loaded from the `.tiktoken` files OpenAI publishes. The split regexes are
 //!   hand-written matchers; the Unicode category table follows
 //!   [`UNICODE_VERSION`].
+//! * [`HfTokenizer`]: Hugging Face `tokenizer.json` BPE models (Qwen-style
+//!   byte-level, Mistral/Phi-style `byte_fallback`), with Unicode NFC.
 //!
 //! Vocabulary files are not bundled. Claude models have no published local
 //! tokenizer; use Anthropic's token counting API for them.
@@ -22,10 +24,13 @@
 
 mod bpe;
 mod encoding;
+mod hf;
 mod models;
+mod normalize;
 mod split;
 
 pub use bpe::{Encoding, LoadError, Tiktoken};
+pub use hf::{HfError, HfTokenizer};
 
 /// Unicode version of the general-category table used by the split patterns.
 ///

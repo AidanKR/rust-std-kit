@@ -5,17 +5,17 @@
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | ① | OpenAI `o200k_base`·`cl100k_base` (`Tiktoken`, `Encoding`) | 완료 |
-| ② | HF `tokenizer.json` byte-level BPE (Qwen) | 예정 |
-| ③ | sentencepiece 계열 BPE (Mistral·Phi) | 예정 |
+| ② | HF `tokenizer.json` byte-level BPE (Qwen) (`HfTokenizer`) | 완료 |
+| ③ | sentencepiece 계열 BPE + byte_fallback (Mistral·Phi) | 완료 |
 
 ## 모델별 공개 상태 (2026-11-29 실측)
 
 | 모델 | 로컬 토크나이저 | 비고 |
 |---|---|---|
 | OpenAI GPT-4o/4.1/5, o1/o3/o4 (`o200k_base`), GPT-4/3.5 (`cl100k_base`) | 공개 (openaipublic.blob) | tiktoken 코드는 MIT. 인코딩 파일 자체의 라이선스 표기는 못 찾음 → 저장소에 넣지 않고 경로로 읽음 |
-| Qwen2.5/Qwen3 | 공개, Apache-2.0 | ②에서 |
-| Mistral-7B v0.3 | 공개, Apache-2.0 | ③에서 |
-| Phi-3.5-mini | 공개, MIT | ③에서 |
+| Qwen2.5/Qwen3 | 공개, Apache-2.0 | `HfTokenizer` (Qwen2.5-7B로 대조) |
+| Mistral-7B v0.3 | 공개, Apache-2.0 | `HfTokenizer` |
+| Phi-3.5-mini | 공개, MIT | `HfTokenizer` |
 | DeepSeek-V3 | 공개 | LICENSE-CODE·LICENSE-MODEL 중 토크나이저가 어느 쪽인지 표기 없음 |
 | Llama 3.x, Gemma 2/3 | HF gated (로그인·라이선스 동의 필요, 요청 시 401) | 받지 않음 |
 | Claude | **공개 안 됨** (현재 모델용 로컬 토크나이저 확인 못 함) | Anthropic 토큰 계산 API(`count_tokens`)를 쓴다. npm `@anthropic-ai/tokenizer` 0.0.4는 마지막 릴리스 2023-07-05, 대상 모델 표기 없음 → 근사치 만들지 않음 |
@@ -38,3 +38,29 @@
 - 디코드 왕복: 모든 코퍼스에서 원문 바이트와 같음.
 - 모델 이름 36개: `encoding_name_for_model`과 전부 같음.
 - 성능: 안 잼.
+
+## HF `tokenizer.json` (②③)
+
+- 지원 구성(그 밖은 `HfError::Unsupported`로 거부, 비슷하게 흉내 내지 않음):
+  정규화 `NFC`·`Prepend`·`Replace`(단독 또는 `Sequence`), 분할 Qwen `Split` 정규식(문자열이 정확히 같을 때만) + `ByteLevel`,
+  `Metaspace`(`split: false`), 모델 `BPE`(byte-level 또는 `byte_fallback`, `unk`·`fuse_unk`, `ignore_merges`),
+  후처리 `ByteLevel`·`TemplateProcessing`(단일 시퀀스), added token(`rstrip` 포함, 왼쪽 우선·긴 것 우선 매칭).
+- NFC: `tools/gen_nfc.py`로 Unicode 15.0.0 표(결합 클래스 388범위, 분해 2,061, 조합 941)를 생성.
+  - 실측: Python 15.0 NFC와 HF tokenizers 0.23.3 NFC는 단일 코드포인트·조합 83만 2천여 개에서 같음.
+  - 실측: 그러나 결합 부호 **108개**(U+07FD, U+0898… 등, 15.0에서 클래스≠0)를 HF는 클래스 0으로 다룬다
+    → `tools/gen_hf_nfc.py`가 설치된 tokenizers를 조사해 `src/normalize/hf_compat.rs` 예외 목록을 만들고, HF 경로에서만 적용.
+    (추론) HF가 쓰는 정규화 라이브러리의 Unicode 판이 더 오래된 것으로 보이나, 판 번호는 재지 못함(regex 모듈에 Age 속성 없음).
+
+## HF 대조 (2026-11-29 실측, tokenizers 0.23.3, `encode(add_special_tokens=False/True).ids` 둘 다)
+
+| 모델 | 코퍼스 (특수 토큰·다국어·무작위) | Unicode 경계 코드포인트 (범주 차이·NFC 분해·결합 클래스) |
+|---|---|---|
+| Qwen2.5-7B | 2,568 / 2,568 일치 | 102,376 / 102,376 일치 (108개 예외 적용 전에는 102,268) |
+| Mistral-7B v0.3 | 2,572 / 2,572 일치 | 102,376 / 102,376 일치 |
+| Phi-3.5-mini | 2,576 / 2,576 일치 | 102,376 / 102,376 일치 |
+
+- decode는 HF 쪽 미구현(토큰 계산이 목적). 성능: 안 잼.
+
+## 의존
+
+외부 crate 0개. `tokenizer.json`을 읽으려고 같은 workspace의 `stdkit-json`을 쓴다.

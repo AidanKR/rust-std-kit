@@ -259,6 +259,36 @@ fn cl100k_match(t: &Text<'_>, i: usize) -> Option<usize> {
     ws_then_newline(t, i).or_else(|| ws_not_before_nonspace(t, i)).or_else(|| (w > i).then_some(i + 1))
 }
 
+/// Qwen2/Qwen2.5/Qwen3 `Split` regex (Oniguruma in HF tokenizers):
+/// `(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+`
+pub(crate) const QWEN_PATTERN: &str = r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+";
+
+fn qwen_match(t: &Text<'_>, i: usize) -> Option<usize> {
+    let c = contraction_o200k(t, i);
+    if c > 0 {
+        return Some(i + c);
+    }
+    // [^\r\n\p{L}\p{N}]?\p{L}+ : a prefix that is not a letter cannot start \p{L}+ either,
+    // so backtracking over the optional prefix never finds another match
+    let p = if t.at(i).is_some_and(is_prefix) { i + 1 } else { i };
+    let l = t.run(p, is_l);
+    if l > p {
+        return Some(l);
+    }
+    if t.at(i).is_some_and(is_n) {
+        return Some(i + 1);
+    }
+    punct(t, i, is_nl).or_else(|| ws_then_newline(t, i)).or_else(|| ws_not_before_nonspace(t, i)).or_else(|| {
+        let w = t.run(i, is_ws);
+        (w > i).then_some(w)
+    })
+}
+
+/// Pre-tokenizer pieces for the Qwen split pattern.
+pub(crate) fn split_qwen(s: &str) -> Vec<&str> {
+    Text::new(s).split(qwen_match)
+}
+
 /// Pre-tokenizer pieces for o200k_base.
 pub(crate) fn split_o200k(s: &str) -> Vec<&str> {
     Text::new(s).split(o200k_match)
