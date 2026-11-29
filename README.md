@@ -20,7 +20,7 @@ AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는
 | # | crate | 대응 (Python / JS) | 상태 |
 |---|-------|------|------|
 | 1 | [`stdkit-yaml`](crates/yaml) | PyYAML / yaml·js-yaml | 완료: 파서 402/402 · 로더 in.json 279/279 · 출력기 왕복 · YAML 1.1 모드(PyYAML 98/98) |
-| 2 | 깨진 JSON 복구·부분 파싱 | json-repair / jsonrepair·partial-json | 예정 |
+| 2 | [`stdkit-json-repair`](crates/json-repair) 깨진 JSON 복구·부분 파싱 | json-repair / jsonrepair·partial-json | (a) 복구 완료 (도구 일치 71/71) · (b) 예정 |
 | 3 | 여러 모델 토큰 계산 | tiktoken / js-tiktoken | 예정 |
 | 4 | HTML→마크다운·본문 추출 | markdownify·trafilatura / turndown·readability | 예정 |
 | 5 | diff·patch 퍼지 적용 | unidiff·diff-match-patch / diff | 예정 |
@@ -32,7 +32,7 @@ AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는
 
 보관: [`stdkit-json`](crates/json) — 이전 목록 1번(JSON 파싱·직렬화). 완료 상태로 둔다.
 
-대조용 외부 자료는 `.refs/`(git 제외)에 둔다: yaml-test-suite, npm `yaml` 2.9.1, PyYAML 6.0.3 venv.
+대조용 외부 자료는 `.refs/`(git 제외)에 둔다: yaml-test-suite, npm `yaml` 2.9.1, PyYAML 6.0.3 venv, json-repair 0.64.9 venv(Python 3.12), npm `jsonrepair` 3.15.0.
 
 ## 실행
 

@@ -7,6 +7,13 @@ name = "stdkit-json"
 version = "0.1.0"
 
 [[package]]
+name = "stdkit-json-repair"
+version = "0.1.0"
+dependencies = [
+ "stdkit-json",
+]
+
+[[package]]
 name = "stdkit-yaml"
 version = "0.1.0"
 dependencies = [

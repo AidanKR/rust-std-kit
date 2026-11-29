@@ -1,0 +1,93 @@
+//! # stdkit-json-repair
+//!
+//! Repairs the almost-JSON that language models write, using only the Rust
+//! standard library (Python `json-repair`, npm `jsonrepair`).
+//!
+//! Handles: Markdown code fences and surrounding prose, `//` `/* */` `#`
+//! comments, single and curly quotes, unquoted keys and values, Python and
+//! JavaScript literals (`True`, `None`, `undefined`), trailing, doubled and
+//! missing commas, truncated output (missing quotes and brackets), raw line
+//! breaks inside strings, `"a" + "b"` concatenation, `...` placeholders.
+//!
+//! ```
+//! use stdkit_json_repair::repair;
+//! let llm = "Sure! Here it is:\n```json\n{name: 'kit', tags: ['a', 'b',], ok: True, // done\n";
+//! assert_eq!(repair(llm).unwrap(), r#"{"name":"kit","tags":["a","b"],"ok":true}"#);
+//! ```
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+
+mod repair;
+
+use std::fmt;
+
+use stdkit_json::Value;
+
+/// Why nothing could be recovered.
+///
+/// ```
+/// use stdkit_json_repair::{repair_value, RepairError};
+/// assert_eq!(repair_value("  "), Err(RepairError::Empty));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RepairError {
+    /// The input has no content.
+    Empty,
+    /// Nesting deeper than 512 levels.
+    TooDeep,
+}
+
+impl fmt::Display for RepairError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            RepairError::Empty => "no JSON content found",
+            RepairError::TooDeep => "nesting deeper than 512 levels",
+        })
+    }
+}
+
+impl std::error::Error for RepairError {}
+
+/// Repairs `text` and returns compact, valid JSON.
+///
+/// ```
+/// use stdkit_json_repair::repair;
+/// assert_eq!(repair("{\"a\": 1, \"b\": [1, 2").unwrap(), r#"{"a":1,"b":[1,2]}"#);
+/// assert_eq!(repair("[1 2 3,]").unwrap(), "[1,2,3]");
+/// ```
+pub fn repair(text: &str) -> Result<String, RepairError> {
+    repair_value(text).map(|v| stdkit_json::to_string(&v))
+}
+
+/// Repairs `text` into a [`Value`].
+///
+/// Several top-level values in a row become an array. Text after the JSON is ignored.
+///
+/// ```
+/// use stdkit_json_repair::repair_value;
+/// let v = repair_value("The answer is {\"a\": 1} ok").unwrap();
+/// assert_eq!(v["a"], 1);
+/// let v = repair_value("{\"a\":1}{\"b\":2}").unwrap();
+/// assert_eq!(v.to_string(), r#"[{"a":1},{"b":2}]"#);
+/// ```
+pub fn repair_value(text: &str) -> Result<Value, RepairError> {
+    let body = strip_fences(text);
+    repair::Repairer::new(body).top()
+}
+
+/// The content of the first Markdown code fence, when the JSON is inside one.
+fn strip_fences(text: &str) -> &str {
+    let Some(open) = text.find("```") else { return text };
+    // A fence after the JSON (`{...}\n```) is just trailing junk.
+    if text[..open].contains(['{', '[']) {
+        return &text[..open];
+    }
+    let after = &text[open + 3..];
+    let body_start = after.find('\n').map_or(after.len(), |i| i + 1);
+    let body = &after[body_start..];
+    match body.find("```") {
+        Some(end) => &body[..end],
+        None => body,
+    }
+}

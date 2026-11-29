@@ -1,0 +1,14 @@
+[package]
+name = "stdkit-json-repair"
+description = "Repair broken JSON from LLM output, and parse partial JSON while it streams. std only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+# workspace crate: the JSON value type and serializer
+stdkit-json = { path = "../json" }
+
+[lints]
+workspace = true
