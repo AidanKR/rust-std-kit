@@ -43,6 +43,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "stdkit-split"
+version = "0.1.0"
+dependencies = [
+ "stdkit-html",
+ "stdkit-json",
+ "stdkit-tokenizer",
+]
+
+[[package]]
 name = "stdkit-tokenizer"
 version = "0.1.0"
 dependencies = [
