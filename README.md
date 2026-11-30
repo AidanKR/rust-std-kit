@@ -54,7 +54,14 @@ stdkit-html = { git = "<이 저장소>", package = "stdkit-html" }   # 외부 �
 ```
 
 옮긴 코드·데이터의 출처와 라이선스: [THIRD_PARTY.md](THIRD_PARTY.md) (원문은 [`licenses/`](licenses)).
-이 저장소 자체의 라이선스는 아직 정하지 않았다(공개 전 결정 사항).
+## 라이선스
+
+다음 둘 중 하나를 골라 쓸 수 있다(`MIT OR Apache-2.0`).
+
+- MIT License ([LICENSE-MIT](LICENSE-MIT))
+- Apache License 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+
+다른 프로젝트에서 옮긴 부분은 각 원 라이선스를 따른다. 목록은 [THIRD_PARTY.md](THIRD_PARTY.md)에 있다.
 
 ## 기준
 
