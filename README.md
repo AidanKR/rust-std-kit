@@ -2,29 +2,59 @@
 
 AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는 라이브러리를 **Rust 표준 라이브러리만으로** 구현하는 cargo workspace.
 
-## 바로 쓰기
+AI 에이전트가 자주 쓰는 10가지 일을 외부 crate 없이 처리한다. 결과는 기준 도구와 같은 입력으로 대조해 맞췄다.
 
-| 할 일 | 한 줄 | 기준 도구 대비 속도 (실측, 각 crate README) |
+## 10개 한눈에
+
+| # | crate | 하는 일 | 한 줄 호출 |
+|---|---|---|---|
+| 1 | [`stdkit-yaml`](crates/yaml) | YAML 읽기·쓰기 | `stdkit_yaml::load(s)?` / `dump(&y)` |
+| 2 | [`stdkit-json-repair`](crates/json-repair) | 깨진 LLM JSON 고치기, 스트리밍 부분 파싱 | `stdkit_json_repair::repair_value(s)?` |
+| 3 | [`stdkit-tokenizer`](crates/tokenizer) | 모델별 토큰 수 | `stdkit_tokenizer::count("gpt-4o", s)?` |
+| 4 | [`stdkit-html`](crates/html) | HTML → 마크다운, 본문 추출 | `stdkit_html::to_markdown(s)` / `extract(s)` |
+| 5 | [`stdkit-diff`](crates/diff) | diff 만들기, LLM diff 적용 | `stdkit_diff::apply(&old, &diff)?` |
+| 6 | [`stdkit-fuzzy`](crates/fuzzy) | 퍼지 문자열 매칭·검색 | `stdkit_fuzzy::extract_one(q, &choices)` |
+| 7 | [`stdkit-jsonquery`](crates/jsonquery) | JSONPath(RFC 9535)·JMESPath | `stdkit_jsonquery::jsonpath(&doc, "$..name")?` |
+| 8 | [`stdkit-date`](crates/date) | 자연어 날짜·시각 | `stdkit_date::parse("next friday at 5pm", now)` |
+| 9 | [`stdkit-split`](crates/split) | RAG 텍스트 분할 | `stdkit_split::RecursiveSplitter::new(1000, 200).split(s)` |
+| 10 | [`stdkit-charset`](crates/charset) | 문자 인코딩 감지·디코딩 | `stdkit_charset::detect(&bytes).encoding` |
+
+보관: [`stdkit-json`](crates/json) — JSON 파싱·직렬화(`stdkit_json::from_str(s)?`). 다른 crate가 값 타입으로 쓴다.
+
+## 정확도와 속도 (실측)
+
+- 모든 수치는 각 crate README에 측정 명령과 함께 있다.
+- **측정 조건:** 2026-11-29~30, M2 Air, 프로세스 안 시간만(시작 시간 제외), 같은 입력.
+- **"배":** 기준 도구 시간 ÷ 우리 시간이다. 1보다 작으면 우리가 느리다.
+
+| # | 정확도 (같은 입력, 기준 도구와 대조) | 속도 (입력) |
 |---|---|---|
-| YAML 읽기·쓰기 | `stdkit_yaml::load(s)?` / `dump(&y)` | PyYAML libyaml보다 10.2배 빠름 |
-| 깨진 LLM JSON 고치기 | `stdkit_json_repair::repair_value(s)?` | json-repair보다 2.5~16배 빠름 |
-| 토큰 세기 | `stdkit_tokenizer::count("gpt-4o", s)?` | tiktoken보다 1.86배 빠름 |
-| HTML → 마크다운 | `stdkit_html::to_markdown(s)` | turndown보다 6.2배 빠름 |
-| 웹페이지 본문만 | `stdkit_html::extract(s)` | readability+jsdom보다 20.9배 빠름 |
-| LLM diff 적용 | `stdkit_diff::apply(&old, &diff)?` | jsdiff보다 2.5배 빠름 · 오류 diff도 적용 |
-| 비슷한 문자열 찾기 | `stdkit_fuzzy::extract_one(q, &choices)` | rapidfuzz와 점수 비트 일치 · extract는 rapidfuzz가 1.2배 빠름 · fuse.js 검색보다 2.2배 빠름 |
-| JSON 질의 | `stdkit_jsonquery::jsonpath(&doc, "$..name")?` / `jmespath(&doc, expr)?` | python-jsonpath보다 75배, jmespath.py보다 13배 빠름 (무작위 4,000건) |
-| 자연어 날짜 | `stdkit_date::parse("next friday at 5pm", now)` / `find(text, now)` | dateparser보다 1,255배, chrono-node보다 27배 빠름 |
-| RAG 텍스트 분할 | `stdkit_split::RecursiveSplitter::new(1000, 200).split(s)` / `semchunk(s, 512, &count)` | langchain·semchunk와 조각 134,138개 같음 · 1.3~12배 빠름 |
-| 인코딩 감지 | `stdkit_charset::detect(&bytes).encoding` / `decode(&bytes)` | chardet보다 정답 많음(2,152 대 2,146/2,160) · 13배 빠름 |
-| JSON | `stdkit_json::from_str(s)?` / `to_string(&v)` | Python json(C)보다 1.6배 빠름 |
+| 1 | yaml-test-suite 파서 402/402, 로더 279/279 | 1.4MB 문서: PyYAML libyaml 대비 10.2배, npm yaml 대비 126배 |
+| 2 | 복구 도구 일치 71/71, 부분 파싱 250/250 | 2.0MB JSON: json-repair 대비 2.5배(올바른 입력)~16.1배(잘린 입력) |
+| 3 | 토큰 합계가 tiktoken·HF tokenizers와 같음(6,923,013 / 7,791,590) | 25.7MB: tiktoken 대비 1.86배, HF 대비 1.74배 |
+| 4 | 마크다운: 두 도구가 합의한 줄의 99.98%. 본문: readability와 같은 텍스트 130/130 | 130쪽: turndown 대비 6.2배, readability+jsdom 대비 20.9배 |
+| 5 | 생성 diff가 patch·git apply에서 모두 적용(2026-11-30 마지막 실행 205/205쌍). 오류 diff 5종을 틀린 텍스트로 적용한 경우 0건 | 183쌍 적용: jsdiff 대비 2.5배 |
+| 6 | rapidfuzz 값 81,243개 비트 일치, fuse.js 점수 93,211개 비트 일치 | partial_ratio 2.3배 · fuse 검색 2.2배 빠름. extract는 rapidfuzz가 1.2배, 다른 점수는 1.6~2.2배 빠름 |
+| 7 | JSONPath CTS 715/715, JMESPath compliance 908/908 | 무작위 4,000건: python-jsonpath 대비 75배, jmespath.py 대비 13배 |
+| 8 | 두 도구가 같은 날짜를 낸 4,191건 모두 같음. dateparser와 4,586/4,810 일치(나머지는 의도한 규칙 차이) | 4,810건: dateparser 대비 1,255배, chrono-node 대비 27배 |
+| 9 | langchain·semchunk와 조각 134,138개 모두 같음 | Python 대비 1.3~12.4배 |
+| 10 | 2,160건 정답 2,152(chardet 2,146, charset-normalizer 1,842, jschardet 2,146) | 2,160건: chardet 대비 13배 |
+
+## AI가 읽는 사용법 분량
+
+각 crate README의 맨 앞(제목~첫 코드 블록)이 사용법 전부다. 길이는 o200k 토큰으로 2026-11-30에 쟀다.
+
+| yaml | json-repair | tokenizer | html | diff | fuzzy | jsonquery | date | split | charset | json |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 115 | 125 | 117 | 152 | 134 | 154 | 129 | 149 | 153 | 152 | 114 |
 
 ```toml
 [dependencies]
-stdkit-html = { git = "<이 저장소>", package = "stdkit-html" }   # 외부 의존 0개. 빈 상태 release 빌드 0.5~3.2초(crate별, 2026-11-29~30 실측)
+stdkit-html = { git = "<이 저장소>", package = "stdkit-html" }   # 외부 의존 0개. 빈 상태 release 빌드 0.5~3.2초(crate별, 실측)
 ```
 
-각 crate README 맨 앞(제목~첫 코드 블록)은 114~154토큰(o200k 기준, 2026-11-30 실측)이다.
+옮긴 코드·데이터의 출처와 라이선스: [THIRD_PARTY.md](THIRD_PARTY.md) (원문은 [`licenses/`](licenses)).
+이 저장소 자체의 라이선스는 아직 정하지 않았다(공개 전 결정 사항).
 
 ## 기준
 
