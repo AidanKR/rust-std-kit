@@ -6,10 +6,11 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 # workspace crate: the JSON value type
-stdkit-json = { path = "../json" }
+stdkit-json = { path = "../json", version = "0.1.0" }
 
 [lints]
 workspace = true
