@@ -67,13 +67,14 @@ fn utf32(data: &[u8], le: bool) -> Option<String> {
     data.as_chunks::<4>().0.iter().map(|&c| char::from_u32(if le { u32::from_le_bytes(c) } else { u32::from_be_bytes(c) })).collect()
 }
 
-/// Decodes `data` as `encoding` (UTF-8 / 16 / 32 with or without BOM, ASCII, and the
-/// single-byte encodings); `None` if invalid or not one of those.
+/// Decodes `data` as `encoding` (UTF-8 / 16 / 32 with or without BOM, ASCII, the
+/// single-byte encodings, `cp949` and `euc_kr`); `None` if invalid or not one of those.
 ///
 /// ```
 /// assert_eq!(stdkit_charset::decode_with(b"\xff\xfeh\x00i\x00", "utf-16").unwrap(), "hi");
 /// assert_eq!(stdkit_charset::decode_with(b"\xc0", "cp1251").unwrap(), "А");
 /// assert!(stdkit_charset::decode_with(b"\x81", "cp1252").is_none());
+/// assert_eq!(stdkit_charset::decode_with(b"\xc7\xd1\xb1\xdb", "cp949").unwrap(), "한글");
 /// ```
 pub fn decode_with(data: &[u8], encoding: &str) -> Option<String> {
     match encoding {
@@ -94,6 +95,8 @@ pub fn decode_with(data: &[u8], encoding: &str) -> Option<String> {
             [0xFF, 0xFE, 0, 0, rest @ ..] => utf32(rest, true),
             _ => utf32(data, true),
         },
+        "cp949" => crate::korean::cp949(data),
+        "euc_kr" => crate::korean::euc_kr(data),
         e => {
             let t = single_table(e)?;
             data.iter()

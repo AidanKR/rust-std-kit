@@ -16,6 +16,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod korean;
 mod models;
 mod tables;
 mod utf;
@@ -184,8 +185,9 @@ pub fn detect(data: &[u8]) -> Detection {
     }
 }
 
-/// Detects and decodes: the text and the encoding, when it is one this crate decodes (UTF and
-/// single-byte); `None` for CJK legacy encodings (use the name with another decoder).
+/// Detects and decodes: the text and the encoding, when it is one this crate decodes (UTF,
+/// single-byte, CP949 / EUC-KR); `None` for the other CJK encodings (use the name with
+/// another decoder).
 ///
 /// ```
 /// let bytes = b"Le caf\xe9 cr\xe8me est tr\xe8s appr\xe9ci\xe9 \xe0 Paris, m\xeame en \xe9t\xe9.";

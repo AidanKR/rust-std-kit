@@ -17,7 +17,7 @@ AI 에이전트가 자주 쓰는 10가지 일을 외부 crate 없이 처리한�
 | 7 | [`stdkit-jsonquery`](crates/jsonquery) | JSONPath(RFC 9535)·JMESPath | `stdkit_jsonquery::jsonpath(&doc, "$..name")?` |
 | 8 | [`stdkit-date`](crates/date) | 자연어 날짜·시각 | `stdkit_date::parse("next friday at 5pm", now)` |
 | 9 | [`stdkit-split`](crates/split) | RAG 텍스트 분할 | `stdkit_split::RecursiveSplitter::new(1000, 200).split(s)` |
-| 10 | [`stdkit-charset`](crates/charset) | 문자 인코딩 감지·디코딩 | `stdkit_charset::detect(&bytes).encoding` |
+| 10 | [`stdkit-charset`](crates/charset) | 문자 인코딩 감지·디코딩(UTF, 단일 바이트, CP949·EUC-KR) | `stdkit_charset::detect(&bytes).encoding` |
 
 보관: [`stdkit-json`](crates/json) — JSON 파싱·직렬화(`stdkit_json::from_str(s)?`). 다른 crate가 값 타입으로 쓴다.
 
@@ -38,7 +38,7 @@ AI 에이전트가 자주 쓰는 10가지 일을 외부 crate 없이 처리한�
 | 7 | JSONPath CTS 715/715, JMESPath compliance 908/908 | 무작위 4,000건: python-jsonpath 대비 75배, jmespath.py 대비 13배 |
 | 8 | 두 도구가 같은 날짜를 낸 4,191건 모두 같음. dateparser와 4,586/4,810 일치(나머지는 의도한 규칙 차이) | 4,810건: dateparser 대비 1,255배, chrono-node 대비 27배 |
 | 9 | langchain·semchunk와 조각 134,138개 모두 같음 | Python 대비 1.3~12.4배 |
-| 10 | 2,160건 정답 2,152(chardet 2,146, charset-normalizer 1,842, jschardet 2,146) | 2,160건: chardet 대비 13배 |
+| 10 | 2,160건 정답 2,152(chardet 2,146, charset-normalizer 1,842, jschardet 2,146). CP949·EUC-KR 디코딩은 Python 코덱과 1,727,220건 모두 같음 | 2,160건: chardet 대비 13배 |
 
 ## AI가 읽는 사용법 분량
 
@@ -46,7 +46,7 @@ AI 에이전트가 자주 쓰는 10가지 일을 외부 crate 없이 처리한�
 
 | yaml | json-repair | tokenizer | html | diff | fuzzy | jsonquery | date | split | charset | json |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 115 | 125 | 117 | 152 | 134 | 154 | 129 | 149 | 153 | 152 | 114 |
+| 115 | 125 | 117 | 152 | 134 | 154 | 129 | 149 | 153 | 145 | 114 |
 
 ```toml
 [dependencies]

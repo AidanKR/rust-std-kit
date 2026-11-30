@@ -1,10 +1,10 @@
 # stdkit-charset
 
-문자 인코딩 감지. 표준 라이브러리만 사용 (chardet·charset-normalizer·jschardet 대응). UTF 계열과 단일 바이트 인코딩은 디코딩까지 한다.
+문자 인코딩 감지. 표준 라이브러리만 사용 (chardet·charset-normalizer·jschardet 대응). UTF 계열, 단일 바이트, CP949·EUC-KR은 디코딩까지 한다.
 
 ```rust
 let d = stdkit_charset::detect(&bytes);            // d.encoding: "cp1251", "euc_jp", "big5", ... (Python 코덱 이름)
-let (text, enc) = stdkit_charset::decode(&bytes)?;  // UTF·단일 바이트면 텍스트까지 (CJK는 None)
+let (text, enc) = stdkit_charset::decode(&bytes)?;  // 텍스트까지
 let t = stdkit_charset::decode_with(&bytes, "koi8-r");
 ```
 
@@ -22,7 +22,15 @@ let t = stdkit_charset::decode_with(&bytes, "koi8-r");
    - **같은 문자 체계의 짝 인코딩**(KOI8-R/U, Windows-1253/ISO-8859-7, Windows-1250/ISO-8859-2 등): 둘이 다르게 읽는 바이트에서 C1 제어 문자가 적은 쪽, 그다음 글자로 읽히는 쪽을 고른다.
    - **Big5 계열:** 리드 바이트가 모두 A1–F9면 `big5`, 아니면 `cp950`으로 답한다(실측: big5가 160/160, cp950이 159/160 디코딩 성공).
 
-CJK 레거시 인코딩은 감지만 한다. 변환표의 라이선스 출처를 확인하지 못해서 넣지 않았다.
+## 한국어 디코딩 (CP949 · EUC-KR)
+
+- 변환표: WHATWG Encoding Standard의 `index-euc-kr.txt`(2024-09-18판)를 `tools/gen_euckr.py`로 `data/euc-kr.bin`(47,880바이트)에 옮겼다. 라이선스는 BSD 3-Clause다.
+- `decode_with(bytes, "cp949")`와 `decode_with(bytes, "euc_kr")`는 Python 3.12 코덱(strict)과 결과가 같다(2026-11-30 실측, `tests/korean_python.rs`).
+  - 표 자체: 매핑된 17,048개 바이트 쌍 모두 같음. 다른 곳 0, 한쪽에만 있는 곳 0.
+  - 1·2바이트 열 65,792개와 EUC-KR 조합형(`A4D4 A4xx A4yy A4zz`) 830,584개, 코덱별 863,610개: 두 코덱 합쳐 1,727,220건 모두 같음. 오류로 거부하는 경우도 같다.
+  - 실제 한국어 문자열(macOS 번역 표) 90,446개를 두 코덱으로 인코딩한 것: 모두 같음.
+- 속도: 1.2MB CP949 텍스트를 우리 2.67ms, Python `cp949`(C 구현) 3.23ms에 디코딩한다. 5회 중 최고 기록이다.
+- 일본어·중국어 레거시 인코딩(CP932, EUC-JP, GB18030, Big5)은 감지만 한다.
 
 ## 대조 (2026-11-30 실측)
 
@@ -69,3 +77,4 @@ CJK 레거시 인코딩은 감지만 한다. 변환표의 라이선스 출처를
   - `idf.bin`: 원본 그대로다.
   - 생성 방법: `tools/gen_data.py`
 - `src/tables.rs`(단일 바이트 표)는 Python 3.12 코덱에서 같은 스크립트로 생성했다.
+- `data/euc-kr.bin`은 WHATWG Encoding Standard의 EUC-KR 색인에서 생성했다. BSD 3-Clause, Copyright © WHATWG. 원문: `licenses/whatwg-encoding-BSD-3-Clause.txt`.

@@ -27,6 +27,7 @@
 | `crates/fuzzy/src/alnum.rs` | rapidfuzz 3.14.6 `default_process`가 남기는 문자 집합 | MIT (위와 같음) | rapidfuzz를 모든 유니코드 문자에 실행해 측정 |
 | `crates/html/src/entities.rs` | WHATWG HTML named character references (Python 3.12 `html.entities.html5`) | CC BY 4.0 (WHATWG) — https://html.spec.whatwg.org/entities.json | `tools/gen_entities.py` |
 | `crates/jsonquery/src/jsonpath/categories.rs`, `crates/tokenizer/src/split/unicode.rs`, `src/normalize/tables.rs`·`decomp.rs` | Unicode Character Database (Python `unicodedata`) | Unicode License v3 — https://www.unicode.org/license.txt | 각 crate의 `tools/gen_*.py` |
+| `crates/charset/data/euc-kr.bin` | WHATWG Encoding Standard `index-euc-kr.txt` (2024-09-18, 671,621바이트, SHA-256 89af20dd…e267) | BSD 3-Clause (표준이 정한 소스 코드 편입분 라이선스), Copyright © WHATWG — https://encoding.spec.whatwg.org/ | `tools/gen_euckr.py`: 126 × 190 u16 표 |
 | `crates/charset/src/tables.rs` | 단일 바이트 인코딩 표 (Python 3.12 codecs, Unicode·벤더 매핑 파일에서 생성된 것) | Python: PSF-2.0 — https://docs.python.org/3/license.html | `tools/gen_data.py` |
 
 ## 저장소에 넣지 않은 것
