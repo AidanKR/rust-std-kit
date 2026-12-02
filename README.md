@@ -73,7 +73,7 @@ stdkit-html = "0.1"   # 외부 의존 0개. 빈 상태 release 빌드 0.5~3.2초
 - 정답 대조: 같은 입력을 CPython 표준 라이브러리에 넣은 결과와 비교하는 테스트를 둔다.
   `python3`이 PATH에 있어야 한다. 없으면 테스트가 실패한다(비교 없이 통과하지 않도록).
   일부러 건너뛸 때만 `STDKIT_SKIP_PYTHON=1`.
-- crates.io: 11개 crate 모두 0.1.0으로 게시함(2026-11-30, 소유자 AidanKR). 주소는 `https://crates.io/crates/<crate 이름>`.
+- crates.io: 11개 crate 모두 게시함(0.1.0: 2026-11-30, 0.1.1: 2026-12-03 라이선스 저작권 줄 보완. 소유자 AidanKR). 주소는 `https://crates.io/crates/<crate 이름>`.
 
 ## crate 현황
 

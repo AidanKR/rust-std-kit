@@ -10,7 +10,7 @@ repository.workspace = true
 
 [dependencies]
 # workspace crate: reads tokenizer.json
-stdkit-json = { path = "../json", version = "0.1.0" }
+stdkit-json = { path = "../json", version = "0.1.1" }
 
 [lints]
 workspace = true
