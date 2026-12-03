@@ -25,6 +25,7 @@ mod distance;
 mod fuse;
 mod fuzz;
 mod process;
+mod transpose;
 
 pub use distance::{
     damerau_levenshtein, hamming, indel, jaro, jaro_winkler, lcs_seq, levenshtein, levenshtein_weighted, normalized_similarity, osa, Metric,

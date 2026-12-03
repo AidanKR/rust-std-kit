@@ -9,6 +9,8 @@
 //!   [`FUSE_TOLERANCE`] (`Math.pow` and Rust `powf` could differ by an ulp; the bit-equal count
 //!   is printed).
 //!
+//! * OSA and Damerau-Levenshtein on 4000 random pairs (non-ASCII, up to 299 chars): equal.
+//!
 //! Set `STDKIT_SKIP_FUZZY_TOOLS=1` to skip; otherwise missing tools fail the test.
 
 mod common;
@@ -268,4 +270,51 @@ fn fuse_search_equals_fuse_js() {
     );
     assert_eq!(same_order, queries.len());
     assert!(max_diff <= FUSE_TOLERANCE);
+}
+
+const PY_TRANSPOSE: &str = r#"
+import sys
+from rapidfuzz.distance import OSA as O, DamerauLevenshtein as D
+for l in sys.stdin.read().split("\n"):
+    if not l: continue
+    a, b = (bytes.fromhex(x).decode() for x in l.split("\t"))
+    print(O.distance(a, b), D.distance(a, b))
+"#;
+
+/// Random strings over small alphabets with non-ASCII chars, 0 to 299 chars (up to five 64-bit
+/// blocks), the second often the first with adjacent swaps: OSA and Damerau-Levenshtein equal.
+#[test]
+fn transpositions_equal_rapidfuzz_on_random_strings() {
+    if skip() {
+        return;
+    }
+    let alphabet = ['a', 'b', 'c', 'd', 'é', 'ß', '가', '나', '😀', ' '];
+    let mut rng = Rng::new(2026);
+    let mut pairs = Vec::new();
+    for k in 0..4000 {
+        let size = 2 + rng.below(alphabet.len() - 1);
+        let word = |n: usize, rng: &mut Rng| -> String { (0..n).map(|_| alphabet[rng.below(size)]).collect() };
+        let a = word(rng.below(300), &mut rng);
+        let mut b: Vec<char> = if k % 2 == 0 { a.chars().collect() } else { word(rng.below(300), &mut rng).chars().collect() };
+        for _ in 0..rng.below(8) {
+            if b.len() > 1 {
+                let i = rng.below(b.len() - 1);
+                b.swap(i, i + 1);
+            }
+        }
+        pairs.push((a, b.into_iter().collect::<String>()));
+    }
+    let input: Vec<String> = pairs.iter().map(|(a, b)| format!("{}\t{}", hex(a), hex(b))).collect();
+    let theirs = batch(&python(), &["-I", "-c", PY_TRANSPOSE], &input);
+    let (mut long, mut wrong) = (0, 0);
+    for ((a, b), row) in pairs.iter().zip(&theirs) {
+        long += (a.chars().count().max(b.chars().count()) > 64) as usize;
+        let mine = format!("{} {}", fz::osa(a, b), fz::damerau_levenshtein(a, b));
+        if mine != *row {
+            wrong += 1;
+            eprintln!("FAIL ({a:?}, {b:?}): ours {mine}, rapidfuzz {row}");
+        }
+    }
+    eprintln!("random pairs {}, longer than 64 chars {long}, unequal {wrong}", pairs.len());
+    assert_eq!(wrong, 0);
 }

@@ -1,8 +1,7 @@
 //! Edit distances and similarities on Unicode chars (rapidfuzz `distance`).
 
-use std::collections::HashMap;
-
 use crate::bits::{self, PatternBits};
+use crate::transpose;
 
 fn chars(s: &str) -> Vec<char> {
     s.chars().collect()
@@ -63,26 +62,7 @@ pub fn hamming(a: &str, b: &str) -> usize {
 /// assert_eq!(stdkit_fuzzy::osa("ca", "abc"), 3);
 /// ```
 pub fn osa(a: &str, b: &str) -> usize {
-    let (a, b) = (chars(a), chars(b));
-    let (n, m) = (a.len(), b.len());
-    let mut d = vec![vec![0usize; m + 1]; n + 1];
-    for (i, row) in d.iter_mut().enumerate() {
-        row[0] = i;
-    }
-    for (j, cell) in d[0].iter_mut().enumerate() {
-        *cell = j;
-    }
-    for i in 1..=n {
-        for j in 1..=m {
-            let cost = (a[i - 1] != b[j - 1]) as usize;
-            let mut v = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + cost);
-            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
-                v = v.min(d[i - 2][j - 2] + 1);
-            }
-            d[i][j] = v;
-        }
-    }
-    d[n][m]
+    transpose::osa(&chars(a), &chars(b))
 }
 
 /// Damerau-Levenshtein distance (unrestricted transpositions).
@@ -91,39 +71,7 @@ pub fn osa(a: &str, b: &str) -> usize {
 /// assert_eq!(stdkit_fuzzy::damerau_levenshtein("ca", "abc"), 2);
 /// ```
 pub fn damerau_levenshtein(a: &str, b: &str) -> usize {
-    let (a, b) = (chars(a), chars(b));
-    let (n, m) = (a.len(), b.len());
-    let max = n + m;
-    let mut d = vec![vec![0usize; m + 2]; n + 2];
-    d[0][0] = max;
-    for i in 0..=n {
-        d[i + 1][0] = max;
-        d[i + 1][1] = i;
-    }
-    for j in 0..=m {
-        d[0][j + 1] = max;
-        d[1][j + 1] = j;
-    }
-    let mut last_row: HashMap<char, usize> = HashMap::new();
-    for i in 1..=n {
-        let mut last_col = 0;
-        for j in 1..=m {
-            let k = *last_row.get(&b[j - 1]).unwrap_or(&0);
-            let l = last_col;
-            let cost = if a[i - 1] == b[j - 1] {
-                last_col = j;
-                0
-            } else {
-                1
-            };
-            d[i + 1][j + 1] = (d[i][j] + cost)
-                .min(d[i + 1][j] + 1)
-                .min(d[i][j + 1] + 1)
-                .min(d[k][l] + (i - k - 1) + 1 + (j - l - 1));
-        }
-        last_row.insert(a[i - 1], i);
-    }
-    d[n + 1][m + 1]
+    transpose::damerau_levenshtein(&chars(a), &chars(b))
 }
 
 /// Jaro similarity in `0.0..=1.0` (rapidfuzz's bounds and float order).
