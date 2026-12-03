@@ -30,7 +30,19 @@ enum Node {
 
 /// A compiled pattern.
 #[derive(Debug, Clone)]
-pub(crate) struct Regex(Node);
+pub(crate) struct Regex(Node, bool);
+
+/// Whether matching can recurse once per repetition: a repeated node that is not a
+/// single character (single-character repetition runs as a loop). Only such patterns
+/// need the big stack; the others recurse no deeper than the pattern itself.
+fn repeats_groups(n: &Node) -> bool {
+    match n {
+        Node::Repeat { node, .. } => one_char(node).is_none() || repeats_groups(node),
+        Node::Group(x) | Node::Look { node: x, .. } => repeats_groups(x),
+        Node::Concat(v) | Node::Alt(v) => v.iter().any(repeats_groups),
+        _ => false,
+    }
+}
 
 fn item_matches(it: &Item, c: char) -> bool {
     match *it {
@@ -347,7 +359,10 @@ impl Regex {
         let s: Vec<char> = pattern.chars().collect();
         let mut p = Parser { s: &s, i: 0, depth: 0 };
         let n = p.alt()?;
-        (p.i == s.len()).then_some(Regex(n))
+        (p.i == s.len()).then(|| {
+            let deep = repeats_groups(&n);
+            Regex(n, deep)
+        })
     }
 
     /// Leftmost match starting at or after `from` (char index); with `non_empty_at_from`,
@@ -377,7 +392,7 @@ impl Regex {
     /// `re.split(f"({pattern})", text)`: pieces and separators alternating.
     pub(crate) fn split_keep(&self, text: &str) -> Vec<String> {
         let t: Vec<char> = text.chars().collect();
-        with_stack(t.len(), || {
+        with_stack(if self.1 { t.len() } else { 0 }, || {
             let mut out = Vec::new();
             let (mut last, mut pos, mut must_advance) = (0, 0, false);
             while pos <= t.len() {
@@ -404,7 +419,7 @@ impl Regex {
 
     pub(crate) fn is_found(&self, text: &str) -> bool {
         let t: Vec<char> = text.chars().collect();
-        with_stack(t.len(), || self.find_at(&t, 0, false).is_some())
+        with_stack(if self.1 { t.len() } else { 0 }, || self.find_at(&t, 0, false).is_some())
     }
 }
 
