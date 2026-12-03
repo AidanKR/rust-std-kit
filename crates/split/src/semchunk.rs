@@ -144,7 +144,13 @@ fn chunk_rec(t: &[char], size: usize, counter: Counter, base: i64) -> (Vec<Vec<c
     while i < n {
         let split = &splits[i];
         let split_start = starts[i] + base;
-        let next = if counter(&s(split)) > size {
+        let next = if split.len() <= 1 && counter(&s(split)) > size {
+            // One character over the limit cannot be split further. semchunk recurses until
+            // Python raises RecursionError; here it becomes a chunk of its own.
+            chunks.push(split.clone());
+            offsets.push((split_start, split_start + split.len() as i64));
+            i + 1
+        } else if counter(&s(split)) > size {
             let (c, o) = chunk_rec(split, size, counter, split_start);
             chunks.extend(c);
             offsets.extend(o);
@@ -181,7 +187,13 @@ fn chunk_rec(t: &[char], size: usize, counter: Counter, base: i64) -> (Vec<Vec<c
 /// assert_eq!(chunks, ["One two.", "Three four."]);
 /// assert_eq!(offsets, [(0, 8), (9, 20)]);
 /// ```
+///
+/// # Panics
+///
+/// If `chunk_size` is 0 (semchunk recurses until Python raises `RecursionError`).
+/// A single character whose count is above `chunk_size` becomes a chunk of its own.
 pub fn semchunk_offsets(text: &str, chunk_size: usize, counter: Counter, overlap: f64) -> (Vec<String>, Vec<(usize, usize)>) {
+    assert!(chunk_size > 0, "chunk_size must be at least 1");
     let t: Vec<char> = text.chars().collect();
     let mut local = chunk_size;
     let mut overlap_tokens = 0usize;
@@ -214,6 +226,10 @@ pub fn semchunk_offsets(text: &str, chunk_size: usize, counter: Counter, overlap
 /// let chunks = stdkit_split::semchunk("The cat sat. The dog ran far away.", 4, &words);
 /// assert_eq!(chunks, ["The cat sat.", "The dog ran far", "away."]);
 /// ```
+///
+/// # Panics
+///
+/// If `chunk_size` is 0; see [`semchunk_offsets`].
 pub fn semchunk(text: &str, chunk_size: usize, counter: Counter) -> Vec<String> {
     semchunk_offsets(text, chunk_size, counter, 0.0).0
 }

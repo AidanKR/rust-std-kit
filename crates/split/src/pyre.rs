@@ -44,7 +44,11 @@ fn item_matches(it: &Item, c: char) -> bool {
 struct Parser<'a> {
     s: &'a [char],
     i: usize,
+    depth: usize,
 }
+
+/// Deepest group nesting; deeper patterns are refused (and then used as literal text).
+const MAX_GROUP_DEPTH: usize = 100;
 
 impl Parser<'_> {
     fn peek(&self) -> Option<char> {
@@ -153,10 +157,15 @@ impl Parser<'_> {
                 } else {
                     (false, false, false)
                 };
+                self.depth += 1;
+                if self.depth > MAX_GROUP_DEPTH {
+                    return None;
+                }
                 let inner = self.alt()?;
                 if !self.eat(')') {
                     return None;
                 }
+                self.depth -= 1;
                 if look { Node::Look { behind, negate, node: Box::new(inner) } } else { Node::Group(Box::new(inner)) }
             }
             '.' => Node::Any,
@@ -212,10 +221,43 @@ impl Parser<'_> {
 /// Continuation-passing backtracking matcher over chars.
 struct M<'a> {
     t: &'a [char],
+    depth: std::cell::Cell<usize>,
+}
+
+/// Deepest backtracking recursion (nested `node` calls). Going deeper panics with a
+/// message instead of overflowing the stack; Python's `re` has no such limit.
+const MAX_BACKTRACK_DEPTH: usize = 100_000;
+
+/// Texts longer than this are matched on a thread with [`BIG_STACK`], since recursion
+/// grows with the number of repetitions matched (measured: about 1,000 repetitions of
+/// `(?:ab)+` overflowed a 2 MiB stack).
+const INLINE_CHARS: usize = 64;
+
+/// Stack for long texts; only the pages actually used are committed.
+const BIG_STACK: usize = 512 << 20;
+
+/// Runs `f` here for short texts and on a big-stack thread for long ones.
+fn with_stack<T: Send>(chars: usize, f: impl FnOnce() -> T + Send) -> T {
+    if chars <= INLINE_CHARS {
+        return f();
+    }
+    std::thread::scope(|s| match std::thread::Builder::new().stack_size(BIG_STACK).spawn_scoped(s, f).expect("spawn regex thread").join() {
+        Ok(v) => v,
+        Err(e) => std::panic::resume_unwind(e),
+    })
 }
 
 impl M<'_> {
     fn node(&self, n: &Node, pos: usize, k: &mut dyn FnMut(usize) -> bool) -> bool {
+        let d = self.depth.get() + 1;
+        assert!(d <= MAX_BACKTRACK_DEPTH, "regex backtracking deeper than {MAX_BACKTRACK_DEPTH} levels");
+        self.depth.set(d);
+        let r = self.node_inner(n, pos, k);
+        self.depth.set(d - 1);
+        r
+    }
+
+    fn node_inner(&self, n: &Node, pos: usize, k: &mut dyn FnMut(usize) -> bool) -> bool {
         let t = self.t;
         match n {
             Node::Char(c) => t.get(pos) == Some(c) && k(pos + 1),
@@ -234,8 +276,23 @@ impl M<'_> {
             }
             Node::Concat(v) => self.seq(v, pos, k),
             Node::Alt(v) => v.iter().any(|x| self.node(x, pos, k)),
-            Node::Repeat { node, min, max, greedy } => self.rep(node, *min, *max, *greedy, 0, pos, usize::MAX, k),
+            Node::Repeat { node, min, max, greedy } => match one_char(node) {
+                Some(test) => self.rep_chars(test, *min, *max, *greedy, pos, k),
+                None => self.rep(node, *min, *max, *greedy, 0, pos, usize::MAX, k),
+            },
         }
+    }
+
+    /// Repetition of a one-character node without recursion: the run is measured once and
+    /// the continuation tried at each length, longest first when greedy and shortest first
+    /// when lazy, which is the order `rep` tries them in.
+    fn rep_chars(&self, test: impl Fn(char) -> bool, min: usize, max: Option<usize>, greedy: bool, pos: usize, k: &mut dyn FnMut(usize) -> bool) -> bool {
+        let cap = max.unwrap_or(usize::MAX);
+        let run = self.t[pos.min(self.t.len())..].iter().take(cap).take_while(|&&c| test(c)).count();
+        if run < min {
+            return false;
+        }
+        if greedy { (min..=run).rev().any(|n| k(pos + n)) } else { (min..=run).any(|n| k(pos + n)) }
     }
 
     fn seq(&self, v: &[Node], pos: usize, k: &mut dyn FnMut(usize) -> bool) -> bool {
@@ -260,6 +317,17 @@ impl M<'_> {
     }
 }
 
+/// The character test of a node that always matches exactly one character.
+fn one_char(n: &Node) -> Option<Box<dyn Fn(char) -> bool + '_>> {
+    match n {
+        Node::Char(x) => Some(Box::new(move |c| c == *x)),
+        Node::Any => Some(Box::new(|c| c != '\n')),
+        Node::Class(neg, items) => Some(Box::new(move |c| items.iter().any(|it| item_matches(it, c)) != *neg)),
+        Node::Group(inner) => one_char(inner),
+        _ => None,
+    }
+}
+
 /// Whether a match of `n` can start with `c` (`None`: cannot tell, e.g. it may be empty).
 fn may_start(n: &Node, c: char) -> Option<bool> {
     match n {
@@ -277,7 +345,7 @@ fn may_start(n: &Node, c: char) -> Option<bool> {
 impl Regex {
     pub(crate) fn new(pattern: &str) -> Option<Regex> {
         let s: Vec<char> = pattern.chars().collect();
-        let mut p = Parser { s: &s, i: 0 };
+        let mut p = Parser { s: &s, i: 0, depth: 0 };
         let n = p.alt()?;
         (p.i == s.len()).then_some(Regex(n))
     }
@@ -285,7 +353,7 @@ impl Regex {
     /// Leftmost match starting at or after `from` (char index); with `non_empty_at_from`,
     /// an empty match exactly at `from` is skipped (Python's `must_advance`).
     pub(crate) fn find_at(&self, t: &[char], from: usize, non_empty_at_from: bool) -> Option<(usize, usize)> {
-        let m = M { t };
+        let m = M { t, depth: std::cell::Cell::new(0) };
         for start in from..=t.len() {
             if t.get(start).is_some_and(|&c| may_start(&self.0, c) == Some(false)) || (start == t.len() && may_start(&self.0, '\0').is_some()) {
                 continue;
@@ -309,18 +377,20 @@ impl Regex {
     /// `re.split(f"({pattern})", text)`: pieces and separators alternating.
     pub(crate) fn split_keep(&self, text: &str) -> Vec<String> {
         let t: Vec<char> = text.chars().collect();
-        let mut out = Vec::new();
-        let (mut last, mut pos, mut must_advance) = (0, 0, false);
-        while pos <= t.len() {
-            let Some((s, e)) = self.find_at(&t, pos, must_advance) else { break };
-            out.push(t[last..s].iter().collect());
-            out.push(t[s..e].iter().collect());
-            must_advance = s == e;
-            last = e;
-            pos = e;
-        }
-        out.push(t[last..].iter().collect());
-        out
+        with_stack(t.len(), || {
+            let mut out = Vec::new();
+            let (mut last, mut pos, mut must_advance) = (0, 0, false);
+            while pos <= t.len() {
+                let Some((s, e)) = self.find_at(&t, pos, must_advance) else { break };
+                out.push(t[last..s].iter().collect());
+                out.push(t[s..e].iter().collect());
+                must_advance = s == e;
+                last = e;
+                pos = e;
+            }
+            out.push(t[last..].iter().collect());
+            out
+        })
     }
 
     /// The text the pattern matches, if it is only literal chars.
@@ -334,7 +404,7 @@ impl Regex {
 
     pub(crate) fn is_found(&self, text: &str) -> bool {
         let t: Vec<char> = text.chars().collect();
-        self.find_at(&t, 0, false).is_some()
+        with_stack(t.len(), || self.find_at(&t, 0, false).is_some())
     }
 }
 

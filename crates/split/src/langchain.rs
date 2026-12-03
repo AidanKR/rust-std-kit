@@ -163,7 +163,8 @@ macro_rules! common_setters {
 }
 
 fn common<'a>(chunk_size: usize, chunk_overlap: usize, keep: KeepSeparator) -> Common<'a> {
-    assert!(chunk_size > 0 && chunk_overlap <= chunk_size, "need 0 < chunk_overlap <= chunk_size");
+    assert!(chunk_size > 0, "chunk_size must be > 0"); // langchain: ValueError
+    assert!(chunk_overlap <= chunk_size, "chunk_overlap must not be larger than chunk_size"); // langchain: ValueError
     Common { chunk_size, chunk_overlap, length: Box::new(chars_len), keep, strip: true }
 }
 
@@ -181,6 +182,10 @@ pub struct CharacterSplitter<'a> {
 
 impl<'a> CharacterSplitter<'a> {
     /// Separator `"\n\n"` (literal), separators dropped.
+    ///
+    /// # Panics
+    ///
+    /// If `chunk_size` is 0 or `chunk_overlap` is larger than `chunk_size` (langchain raises `ValueError`).
     pub fn new(chunk_size: usize, chunk_overlap: usize) -> Self {
         CharacterSplitter { c: common(chunk_size, chunk_overlap, KeepSeparator::No), separator: "\n\n".into(), is_regex: false }
     }
@@ -224,6 +229,10 @@ pub struct RecursiveSplitter<'a> {
 
 impl<'a> RecursiveSplitter<'a> {
     /// Separators `"\n\n"`, `"\n"`, `" "`, `""`, kept at the start of the next piece.
+    ///
+    /// # Panics
+    ///
+    /// If `chunk_size` is 0 or `chunk_overlap` is larger than `chunk_size` (langchain raises `ValueError`).
     pub fn new(chunk_size: usize, chunk_overlap: usize) -> Self {
         let separators = ["\n\n", "\n", " ", ""].map(String::from).to_vec();
         RecursiveSplitter { c: common(chunk_size, chunk_overlap, KeepSeparator::Start), separators, is_regex: false }
