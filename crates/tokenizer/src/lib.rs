@@ -26,6 +26,7 @@ mod auto;
 mod bpe;
 mod encoding;
 mod hf;
+mod merge;
 mod models;
 mod normalize;
 mod sha256;
