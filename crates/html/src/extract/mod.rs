@@ -3,6 +3,7 @@
 //! candidate, merge related siblings, clean up; retry with fewer heuristics when the result
 //! is under 500 characters.
 
+mod clean;
 mod meta;
 mod prep;
 mod score;
@@ -103,14 +104,29 @@ fn next_element_sibling(d: &Document, n: NodeId) -> Option<NodeId> {
     None
 }
 
-fn remove_and_next(d: &mut Document, node: NodeId) -> Option<NodeId> {
-    let next = next_node(d, node, true);
-    d.detach(node);
-    next
+/// Queues `node` for removal and returns the next node after its subtree. The traversal
+/// only looks forward, so queued nodes can stay in place until `Document::detach_all`.
+fn remove_and_next(d: &Document, node: NodeId, removed: &mut Vec<NodeId>) -> Option<NodeId> {
+    removed.push(node);
+    next_node(d, node, true)
+}
+
+/// Some text below `n` is not whitespace (stops at the first such text).
+fn has_text(d: &Document, n: NodeId) -> bool {
+    let mut stack = vec![n];
+    while let Some(x) = stack.pop() {
+        if let crate::NodeKind::Text(t) = d.kind(x)
+            && !t.trim_matches(crate::markdown::js_ws).is_empty()
+        {
+            return true;
+        }
+        stack.extend(d.children(x).iter().rev());
+    }
+    false
 }
 
 fn without_content(d: &Document, n: NodeId) -> bool {
-    d.text_content(n).trim_matches(crate::markdown::js_ws).is_empty()
+    !has_text(d, n)
         && (d.elements(n).is_empty() || d.elements(n).len() == d.find_all(n, "br").len() + d.find_all(n, "hr").len())
 }
 
@@ -143,28 +159,28 @@ fn grab(d: &mut Document, title: &str, strip: bool, flags: &Flags, byline_found:
     let root = d.root();
     let mut to_score = Vec::new();
     let mut remove_title_header = true;
+    let mut removed = Vec::new();
     let mut node = d.elements(root).first().copied();
     while let Some(n) = node {
         let ms = match_string(d, n);
         let tag = d.tag(n).unwrap_or("").to_string();
         if !visible(d, n) || (d.attr(n, "aria-modal") == Some("true") && d.attr(n, "role") == Some("dialog")) {
-            node = remove_and_next(d, n);
+            node = remove_and_next(d, n, &mut removed);
             continue;
         }
         if !*byline_found {
-            let len = js_len(d.text_content(n).trim_matches(crate::markdown::js_ws));
             let author = d.attr(n, "rel") == Some("author")
                 || d.attr(n, "itemprop").is_some_and(|i| i.contains("author"))
                 || byline(&ms);
-            if author && len > 0 && len < 100 {
+            if author && (1..100).contains(&js_len(d.text_content(n).trim_matches(crate::markdown::js_ws))) {
                 *byline_found = true;
-                node = remove_and_next(d, n);
+                node = remove_and_next(d, n, &mut removed);
                 continue;
             }
         }
         if remove_title_header && matches!(tag.as_str(), "h1" | "h2") && text_similarity(title, d.text_content(n).trim_matches(crate::markdown::js_ws)) > 0.75 {
             remove_title_header = false;
-            node = remove_and_next(d, n);
+            node = remove_and_next(d, n, &mut removed);
             continue;
         }
         if strip {
@@ -174,12 +190,12 @@ fn grab(d: &mut Document, title: &str, strip: bool, flags: &Flags, byline_found:
                 && !has_ancestor(d, n, "code", 3, |_| true)
                 && tag != "a";
             if unlikely_node || d.attr(n, "role").is_some_and(|r| UNLIKELY_ROLES.contains(&r)) {
-                node = remove_and_next(d, n);
+                node = remove_and_next(d, n, &mut removed);
                 continue;
             }
         }
         if matches!(tag.as_str(), "div" | "section" | "header" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6") && without_content(d, n) {
-            node = remove_and_next(d, n);
+            node = remove_and_next(d, n, &mut removed);
             continue;
         }
         if TAGS_TO_SCORE.contains(&tag.as_str()) {
@@ -200,6 +216,7 @@ fn grab(d: &mut Document, title: &str, strip: bool, flags: &Flags, byline_found:
         }
         node = next_node(d, cur, false);
     }
+    d.detach_all(&removed);
     let (top, created) = pick_top(d, &to_score, flags.weight_classes);
     let art = merge_siblings(d, top.0, &top.1, created);
     prep_article(d, art, flags);
@@ -269,9 +286,7 @@ fn pick_top(d: &mut Document, to_score: &[NodeId], weight: bool) -> ((NodeId, Sc
     }
     let Some(&first) = tops.first().filter(|&&t| t != root) else {
         let div = d.create("div");
-        for c in d.children(root).to_vec() {
-            d.append(div, c);
-        }
+        d.move_children(root, div);
         d.append(root, div);
         score.resize(d.nodes.len() + 1, None);
         score[div.0] = Some(initial_score(d, div, weight));

@@ -9,7 +9,7 @@ mod whitespace;
 use crate::dom::{Document, NodeId, NodeKind};
 use escape::{escape, fence_for, inline_code, tidy};
 pub(crate) use whitespace::js_ws;
-use whitespace::{BLOCK, MEANINGFUL, VOID};
+use whitespace::{BLOCK, MEANINGFUL, VOID, edge_char, edge_ws};
 
 /// Converts an HTML string to Markdown.
 ///
@@ -19,7 +19,8 @@ use whitespace::{BLOCK, MEANINGFUL, VOID};
 /// ```
 pub fn to_markdown(html: &str) -> String {
     let doc = crate::parse(html);
-    doc.to_markdown(doc.root())
+    let root = doc.root();
+    convert(doc, root)
 }
 
 impl Document {
@@ -31,15 +32,19 @@ impl Document {
     /// assert_eq!(doc.to_markdown(art), "Body *text*");
     /// ```
     pub fn to_markdown(&self, id: NodeId) -> String {
-        let mut doc = self.clone();
-        drop_unrendered(&mut doc);
-        whitespace::collapse(&mut doc, id);
-        let solid = solid(&doc, id);
-        let conv = Converter { doc: &doc, solid };
-        let out = conv.children(id, false);
-        let start = out.find(|c| !matches!(c, '\t' | '\r' | '\n')).unwrap_or(out.len());
-        tidy(out[start..].trim_end_matches(|c: char| js_ws(c)))
+        convert(self.clone(), id)
     }
+}
+
+/// Converts the children of `id`, consuming the document (its text is collapsed in place).
+fn convert(mut doc: Document, id: NodeId) -> String {
+    drop_unrendered(&mut doc);
+    whitespace::collapse(&mut doc, id);
+    let solid = solid(&doc, id);
+    let conv = Converter { doc: &doc, solid, li_index: li_index(&doc) };
+    let out = conv.children(id, false);
+    let start = out.find(|c| !matches!(c, '\t' | '\r' | '\n')).unwrap_or(out.len());
+    tidy(out[start..].trim_end_matches(|c: char| js_ws(c)))
 }
 
 /// Removes `<script>`, `<style>` and `<template>` subtrees.
@@ -73,6 +78,21 @@ fn solid(doc: &Document, root: NodeId) -> Vec<bool> {
         };
     }
     solid
+}
+
+/// For each `<li>`, how many `<li>` siblings come before it.
+fn li_index(doc: &Document) -> Vec<usize> {
+    let mut index = vec![0; doc.nodes.len()];
+    for n in &doc.nodes {
+        let mut k = 0;
+        for &c in &n.children {
+            if doc.tag(c) == Some("li") {
+                index[c.0] = k;
+                k += 1;
+            }
+        }
+    }
+    index
 }
 
 /// Joins `rep` onto `out`, keeping at most two newlines between them (turndown's `join`).
@@ -142,6 +162,7 @@ fn title_part(title: &str) -> String {
 struct Converter<'a> {
     doc: &'a Document,
     solid: Vec<bool>,
+    li_index: Vec<usize>,
 }
 
 impl Converter<'_> {
@@ -171,10 +192,14 @@ impl Converter<'_> {
         } else {
             let mut content = if matches!(name, "pre" | "table") { String::new() } else { self.children(id, in_code) };
             if !lead.is_empty() || !trail.is_empty() {
-                content = content.trim_matches(js_ws).to_string();
+                content.truncate(content.trim_end_matches(js_ws).len());
+                content.drain(..content.len() - content.trim_start_matches(js_ws).len());
             }
             self.rule(id, name, block, content)
         };
+        if lead.is_empty() && trail.is_empty() {
+            return rep;
+        }
         format!("{lead}{rep}{trail}")
     }
 
@@ -247,8 +272,7 @@ impl Converter<'_> {
         let prefix = match parent {
             Some(p) if d.tag(p) == Some("ol") => {
                 let start: i64 = d.attr(p, "start").and_then(|s| s.trim().parse().ok()).unwrap_or(1);
-                let index = d.children(p).iter().take_while(|&&c| c != id).filter(|&&c| d.tag(c) == Some("li")).count();
-                format!("{}. ", start + index as i64)
+                format!("{}. ", start + self.li_index[id.0] as i64)
             }
             _ => "- ".to_string(),
         };
@@ -339,11 +363,9 @@ impl Converter<'_> {
 
     /// Leading/trailing whitespace kept outside an inline element (turndown's `flankingWhitespace`).
     fn flanking(&self, id: NodeId) -> (String, String) {
-        let text = self.doc.text_content(id);
-        let lead_len = text.len() - text.trim_start_matches(js_ws).len();
-        let all_ws = lead_len == text.len();
-        let leading = &text[..lead_len];
-        let trailing = if all_ws { "" } else { &text[text.trim_end_matches(js_ws).len()..] };
+        let (leading, more) = edge_ws(self.doc, id, false);
+        let trailing = if more { edge_ws(self.doc, id, true).0 } else { String::new() };
+        let (leading, trailing) = (leading.as_str(), trailing.as_str());
         let ascii = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
         let mut lead = leading.to_string();
         let lead_ascii = leading.len() - leading.trim_start_matches(ascii).len();
@@ -360,17 +382,16 @@ impl Converter<'_> {
 
     fn flanked(&self, id: NodeId, left: bool) -> bool {
         let d = self.doc;
-        let Some(p) = d.parent(id) else { return false };
+        let Some((p, i)) = d.position(id) else { return false };
         let kids = d.children(p);
-        let Some(i) = kids.iter().position(|&k| k == id) else { return false };
         let sib = if left { i.checked_sub(1).map(|j| kids[j]) } else { kids.get(i + 1).copied() };
         let Some(s) = sib else { return false };
-        let text = match d.kind(s) {
-            NodeKind::Text(t) => t.clone(),
-            NodeKind::Element { name, .. } if !BLOCK.contains(&name.as_str()) => d.text_content(s),
-            _ => return false,
-        };
-        if left { text.ends_with(' ') } else { text.starts_with(' ') }
+        match d.kind(s) {
+            NodeKind::Text(_) | NodeKind::Element { .. } if d.tag(s).is_none_or(|t| !BLOCK.contains(&t)) => {
+                edge_char(d, s, left) == Some(' ')
+            }
+            _ => false,
+        }
     }
 }
 

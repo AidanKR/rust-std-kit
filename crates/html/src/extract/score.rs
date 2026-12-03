@@ -35,6 +35,62 @@ pub(crate) fn inner_text(doc: &Document, id: NodeId) -> String {
     out
 }
 
+/// Enough of a text to know `js_len(inner_text(..))` of a concatenation: every whitespace run
+/// inside the trimmed text becomes one BMP character, so the length is the non-whitespace
+/// length plus the number of inner runs.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct TextLen {
+    units: usize,
+    runs: usize,
+    nonws: bool,
+    /// For text with non-whitespace: starts / ends with whitespace. Otherwise: any whitespace.
+    lead: bool,
+    trail: bool,
+}
+
+impl TextLen {
+    pub(crate) fn of(s: &str) -> TextLen {
+        let mut t = TextLen::default();
+        let mut in_ws = false;
+        for c in s.chars() {
+            if js_ws(c) {
+                if !t.nonws {
+                    t.lead = true;
+                }
+                in_ws = true;
+            } else {
+                if in_ws && t.nonws {
+                    t.runs += 1;
+                }
+                t.nonws = true;
+                in_ws = false;
+                t.units += c.len_utf16();
+            }
+        }
+        t.trail = in_ws;
+        t
+    }
+
+    pub(crate) fn then(self, b: TextLen) -> TextLen {
+        match (self.nonws, b.nonws) {
+            (false, false) => TextLen { lead: self.lead || b.lead, trail: self.lead || b.lead, ..b },
+            (false, true) => TextLen { lead: self.lead || b.lead, ..b },
+            (true, false) => TextLen { trail: self.trail || b.lead, ..self },
+            (true, true) => TextLen {
+                units: self.units + b.units,
+                runs: self.runs + b.runs + usize::from(self.trail || b.lead),
+                nonws: true,
+                lead: self.lead,
+                trail: b.trail,
+            },
+        }
+    }
+
+    pub(crate) fn len(self) -> usize {
+        self.units + self.runs
+    }
+}
+
 /// `className + " " + id`.
 pub(crate) fn match_string(doc: &Document, id: NodeId) -> String {
     format!("{} {}", doc.attr(id, "class").unwrap_or(""), doc.attr(id, "id").unwrap_or(""))

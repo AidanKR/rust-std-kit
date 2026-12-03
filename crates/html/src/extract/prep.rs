@@ -3,15 +3,13 @@
 
 use std::collections::HashSet;
 
-use super::score::{class_weight, has_ancestor, inner_text, is_phrasing, is_whitespace, js_len, link_density, match_string, share};
+use super::clean::clean_conditionally;
+use super::score::{class_weight, is_phrasing, is_whitespace, js_len, match_string, share};
 use crate::dom::{Document, NodeId, NodeKind};
 use crate::markdown::js_ws;
 
 pub(crate) fn next_sibling(doc: &Document, id: NodeId) -> Option<NodeId> {
-    let p = doc.parent(id)?;
-    let kids = doc.children(p);
-    let i = kids.iter().position(|&k| k == id)?;
-    kids.get(i + 1).copied()
+    doc.next_sibling(id)
 }
 
 /// Skips non-element nodes whose text is whitespace (`_nextNode`).
@@ -172,105 +170,13 @@ pub(crate) fn is_video(value: &str) -> bool {
     hosts.iter().any(|h| v.contains(&format!("//{h}")) || v.contains(&format!("//www.{h}")))
 }
 
-fn has_video_attr(doc: &Document, id: NodeId) -> bool {
+pub(crate) fn has_video_attr(doc: &Document, id: NodeId) -> bool {
     matches!(doc.kind(id), NodeKind::Element { attrs, .. } if attrs.iter().any(|(_, v)| is_video(v)))
-}
-
-/// Text share of descendants with one of `tags`.
-fn text_density(doc: &Document, id: NodeId, tags: &[&str]) -> f64 {
-    let total = js_len(&inner_text(doc, id));
-    if total == 0 {
-        return 0.0;
-    }
-    let mut sum = 0;
-    doc.walk(id, &mut |d, n| {
-        if n != id && d.tag(n).is_some_and(|t| tags.contains(&t)) {
-            sum += js_len(&inner_text(d, n));
-        }
-    });
-    sum as f64 / total as f64
-}
-
-fn is_ad_or_loading(text: &str) -> bool {
-    let t = text.to_lowercase();
-    const AD: &[&str] = &["ad", "advertising", "advertisement", "pub", "publicit\u{e9}", "werb", "werbung", "\u{5e7f}\u{544a}", "\u{440}\u{435}\u{43a}\u{43b}\u{430}\u{43c}\u{430}", "anuncio"];
-    const LOADING: &[&str] = &["loading", "\u{6b63}\u{5728}\u{52a0}\u{8f7d}", "\u{437}\u{430}\u{433}\u{440}\u{443}\u{437}\u{43a}\u{430}", "chargement", "cargando"];
-    AD.contains(&t.as_str())
-        || LOADING.iter().any(|w| t == *w || t.strip_prefix(w).is_some_and(|r| r == "\u{2026}" || r == "..."))
 }
 
 pub(crate) struct Flags {
     pub(crate) weight_classes: bool,
     pub(crate) clean_conditionally: bool,
-}
-
-/// `_cleanConditionally`: drops `tag` elements that look like boilerplate.
-fn clean_conditionally(doc: &mut Document, root: NodeId, tag: &str, flags: &Flags, data: &HashSet<NodeId>) {
-    if !flags.clean_conditionally {
-        return;
-    }
-    let wc = flags.weight_classes;
-    remove_tags(doc, root, &[tag], |d, node| {
-        let text = inner_text(d, node);
-        let len = js_len(&text);
-        let mut is_list = matches!(tag, "ul" | "ol");
-        if !is_list && len > 0 {
-            let list_len: usize = [d.find_all(node, "ul"), d.find_all(node, "ol")].concat().iter().map(|&l| js_len(&inner_text(d, l))).sum();
-            is_list = list_len as f64 / len as f64 > 0.9;
-        }
-        if (tag == "table" && data.contains(&node))
-            || has_ancestor(d, node, "table", -1, |t| data.contains(&t))
-            || has_ancestor(d, node, "code", 3, |_| true)
-            || d.find_all(node, "table").iter().any(|t| data.contains(t))
-        {
-            return false;
-        }
-        let weight = class_weight(d, node, wc);
-        if weight < 0.0 {
-            return true;
-        }
-        if text.split(',').count() > 10 {
-            return false;
-        }
-        let p = count(d, node, "p") as f64;
-        let img = count(d, node, "img");
-        let li = count(d, node, "li") as f64 - 100.0;
-        let input = count(d, node, "input") as f64;
-        let heading = text_density(d, node, &["h1", "h2", "h3", "h4", "h5", "h6"]);
-        let mut embeds = 0;
-        for e in [d.find_all(node, "object"), d.find_all(node, "embed"), d.find_all(node, "iframe")].concat() {
-            if has_video_attr(d, e) {
-                return false;
-            }
-            embeds += 1;
-        }
-        if is_ad_or_loading(&text) {
-            return true;
-        }
-        let ld = link_density(d, node);
-        let textish = ["span", "li", "td", "blockquote", "dl", "div", "img", "ol", "p", "pre", "table", "ul"];
-        let density = text_density(d, node, &textish);
-        let figure = has_ancestor(d, node, "figure", 3, |_| true);
-        let imgf = img as f64;
-        let remove = (!figure && img > 1 && p / imgf < 0.5)
-            || (!is_list && li > p)
-            || input > (p / 3.0).floor()
-            || (!is_list && !figure && heading < 0.9 && len < 25 && (img == 0 || img > 2) && ld > 0.0)
-            || (!is_list && weight < 25.0 && ld > 0.2)
-            || (weight >= 25.0 && ld > 0.5)
-            || (embeds == 1 && len < 75)
-            || embeds > 1
-            || (img == 0 && density == 0.0);
-        if is_list && remove {
-            if d.elements(node).iter().any(|&c| d.elements(c).len() > 1) {
-                return true;
-            }
-            if img == count(d, node, "li") {
-                return false;
-            }
-        }
-        remove
-    });
 }
 
 /// `_prepArticle`: clean the chosen content before output.
