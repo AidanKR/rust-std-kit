@@ -21,6 +21,44 @@ pub(crate) fn merge<S>(
     n: usize,
     state: &mut S,
     rank: impl Fn(&S, usize, usize, usize) -> Option<u32>,
+    apply: impl FnMut(&mut S, usize, usize, usize),
+) -> Vec<usize> {
+    if n <= SMALL { merge_scan(n, state, rank, apply) } else { merge_heap(n, state, rank, apply) }
+}
+
+/// Up to this many units the plain scan is faster than the heap (most pieces of ordinary text).
+const SMALL: usize = 32;
+
+/// The plain loop: rescan the pair ranks for the minimum after every merge (quadratic).
+fn merge_scan<S>(
+    n: usize,
+    state: &mut S,
+    rank: impl Fn(&S, usize, usize, usize) -> Option<u32>,
+    mut apply: impl FnMut(&mut S, usize, usize, usize),
+) -> Vec<usize> {
+    let mut bounds: Vec<usize> = (0..=n).collect();
+    // ranks[i] = rank of merging the parts bounds[i]..bounds[i+1] and bounds[i+1]..bounds[i+2]
+    let pair = |state: &S, b: &[usize], i: usize| if i + 2 < b.len() { rank(state, b[i], b[i + 1], b[i + 2]) } else { None };
+    let mut ranks: Vec<Option<u32>> = (0..n.saturating_sub(1)).map(|i| pair(state, &bounds, i)).collect();
+    while let Some((_, i)) = ranks.iter().enumerate().filter_map(|(i, r)| r.map(|r| (r, i))).min() {
+        apply(state, bounds[i], bounds[i + 1], bounds[i + 2]);
+        bounds.remove(i + 1);
+        ranks.remove(i);
+        if i < ranks.len() {
+            ranks[i] = pair(state, &bounds, i);
+        }
+        if i > 0 {
+            ranks[i - 1] = pair(state, &bounds, i - 1);
+        }
+    }
+    bounds
+}
+
+/// The heap merge, O(n log n).
+fn merge_heap<S>(
+    n: usize,
+    state: &mut S,
+    rank: impl Fn(&S, usize, usize, usize) -> Option<u32>,
     mut apply: impl FnMut(&mut S, usize, usize, usize),
 ) -> Vec<usize> {
     // end[a] = end of the part starting at a (valid while alive[a]); prev[a] = start of the part before it
@@ -66,7 +104,7 @@ pub(crate) fn merge<S>(
 
 #[cfg(test)]
 mod tests {
-    use super::merge;
+    use super::{merge, merge_heap, merge_scan};
 
     /// The plain quadratic loop, as reference.
     fn naive(bytes: &[u8], rank: &dyn Fn(&[u8]) -> Option<u32>) -> Vec<usize> {
@@ -94,8 +132,12 @@ mod tests {
                     b"abc"[(x % 3) as usize]
                 })
                 .collect();
-            let got = merge(bytes.len(), &mut (), |_, a, _, b| rank(&bytes[a..b]), |_, _, _, _| {});
-            assert_eq!(got, naive(&bytes, &rank), "{}", String::from_utf8_lossy(&bytes));
+            let want = naive(&bytes, &rank);
+            let r = |_: &(), a: usize, _: usize, b: usize| rank(&bytes[a..b]);
+            let text = String::from_utf8_lossy(&bytes);
+            assert_eq!(merge_scan(bytes.len(), &mut (), r, |_, _, _, _| {}), want, "scan {text}");
+            assert_eq!(merge_heap(bytes.len(), &mut (), r, |_, _, _, _| {}), want, "heap {text}");
+            assert_eq!(merge(bytes.len(), &mut (), r, |_, _, _, _| {}), want, "{text}");
         }
         assert_eq!(merge(0, &mut (), |_, _, _, _| Some(0), |_, _, _, _| {}), [0]);
     }
