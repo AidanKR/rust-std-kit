@@ -41,7 +41,15 @@ enum Node {
 struct Parser<'a> {
     s: &'a [char],
     i: usize,
+    depth: usize,
 }
+
+/// Deepest group nesting; deeper patterns are refused.
+const MAX_GROUP_DEPTH: usize = 128;
+
+/// Largest compiled program; bigger patterns (nested counted repetition) are refused.
+/// Matching costs program size × text length, so this also bounds match time.
+const MAX_PROGRAM: usize = 20_000;
 
 /// Repetition counts above this are refused (the NFA copies the repeated part).
 const MAX_REPEAT: usize = 1000;
@@ -116,10 +124,15 @@ impl Parser<'_> {
         self.i += 1;
         Some(match c {
             '(' => {
+                self.depth += 1;
+                if self.depth > MAX_GROUP_DEPTH {
+                    return None;
+                }
                 let n = self.alt()?;
                 if !self.eat(')') {
                     return None;
                 }
+                self.depth -= 1;
                 n
             }
             '.' => Node::Class(Class { negated: true, items: vec![Item::Range('\n', '\n'), Item::Range('\r', '\r')] }),
@@ -239,6 +252,23 @@ pub(crate) struct Regex {
     classes: Vec<Class>,
 }
 
+/// Number of instructions `compile` emits for `n` (saturating).
+fn size(n: &Node) -> usize {
+    match n {
+        Node::Class(_) | Node::Start | Node::End => 1,
+        Node::Concat(v) => v.iter().fold(0, |a, x| a.saturating_add(size(x))),
+        Node::Alt(v) => v.iter().fold(2 * v.len(), |a, x| a.saturating_add(size(x))),
+        Node::Repeat(x, lo, hi) => {
+            let one = size(x);
+            let extra = match hi {
+                None => one.saturating_add(2),
+                Some(h) => (h - lo).saturating_mul(one.saturating_add(1)),
+            };
+            lo.saturating_mul(one).saturating_add(extra)
+        }
+    }
+}
+
 fn compile(n: &Node, prog: &mut Vec<Inst>, classes: &mut Vec<Class>) {
     match n {
         Node::Class(c) => {
@@ -302,9 +332,9 @@ impl Regex {
     /// Parses an I-Regexp; `None` if it is not one.
     pub(crate) fn new(pattern: &str) -> Option<Regex> {
         let s: Vec<char> = pattern.chars().collect();
-        let mut p = Parser { s: &s, i: 0 };
+        let mut p = Parser { s: &s, i: 0, depth: 0 };
         let node = p.alt()?;
-        if p.i != s.len() {
+        if p.i != s.len() || size(&node) > MAX_PROGRAM {
             return None;
         }
         let (mut prog, mut classes) = (Vec::new(), Vec::new());
@@ -313,21 +343,26 @@ impl Regex {
         Some(Regex { prog, classes })
     }
 
+    /// Follows empty transitions from `pc` with an explicit stack (no recursion), in the
+    /// same order as a depth-first walk: the first branch of a split before the second.
     fn add(&self, list: &mut Vec<usize>, seen: &mut [bool], pc: usize, at: usize, len: usize) {
-        if seen[pc] {
-            return;
-        }
-        seen[pc] = true;
-        match self.prog[pc] {
-            Inst::Jmp(t) => self.add(list, seen, t, at, len),
-            Inst::Split(a, b) => {
-                self.add(list, seen, a, at, len);
-                self.add(list, seen, b, at, len);
+        let mut stack = vec![pc];
+        while let Some(pc) = stack.pop() {
+            if seen[pc] {
+                continue;
             }
-            Inst::Start if at == 0 => self.add(list, seen, pc + 1, at, len),
-            Inst::End if at == len => self.add(list, seen, pc + 1, at, len),
-            Inst::Start | Inst::End => {}
-            _ => list.push(pc),
+            seen[pc] = true;
+            match self.prog[pc] {
+                Inst::Jmp(t) => stack.push(t),
+                Inst::Split(a, b) => {
+                    stack.push(b);
+                    stack.push(a);
+                }
+                Inst::Start if at == 0 => stack.push(pc + 1),
+                Inst::End if at == len => stack.push(pc + 1),
+                Inst::Start | Inst::End => {}
+                _ => list.push(pc),
+            }
         }
     }
 

@@ -42,9 +42,14 @@ pub(crate) enum Ast {
 
 const PROJECTION_STOP: u8 = 10;
 
+/// Deepest syntax tree the parser builds; deeper expressions are refused. Bounds the
+/// recursion of parsing, evaluation and drop so they stay inside a 2 MiB thread stack.
+const MAX_DEPTH: usize = 256;
+
 pub(crate) struct Parser {
     toks: Vec<Tok>,
     i: usize,
+    depth: usize,
 }
 
 type R<T> = Result<T, Error>;
@@ -55,7 +60,7 @@ fn syntax<T>(msg: &str) -> R<T> {
 
 impl Parser {
     pub(crate) fn parse(toks: Vec<Tok>) -> R<Ast> {
-        let mut p = Parser { toks, i: 0 };
+        let mut p = Parser { toks, i: 0, depth: 0 };
         let ast = p.expression(0)?;
         if p.cur() != &Tok::Eof {
             return syntax(&format!("unexpected token {:?}", p.cur()));
@@ -85,13 +90,24 @@ impl Parser {
         Ok(())
     }
 
+    /// One more level of nesting; every nested call and every operator applied to a
+    /// left-hand side counts, so the depth is an upper bound on the tree depth.
+    fn deeper(&mut self) -> R<()> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH { syntax("expression nested too deeply") } else { Ok(()) }
+    }
+
     fn expression(&mut self, bp: u8) -> R<Ast> {
+        let start = self.depth;
+        self.deeper()?;
         let tok = self.advance();
         let mut left = self.nud(tok)?;
         while bp < self.cur().bp() {
+            self.deeper()?;
             let tok = self.advance();
             left = self.led(tok, left)?;
         }
+        self.depth = start;
         Ok(left)
     }
 
@@ -120,7 +136,12 @@ impl Parser {
                 let right = self.projection_rhs(Tok::Flatten.bp())?;
                 Ast::Projection(Box::new(Ast::Flatten(Box::new(Ast::Identity))), Box::new(right))
             }
-            Tok::Not => Ast::Not(Box::new(self.expression(Tok::Not.bp())?)),
+            Tok::Not => {
+                // `!` evaluates with a larger frame; count it twice (measured: a 2 MiB
+                // debug-build stack holds 138 nested `!` but 251 nested `[`).
+                self.deeper()?;
+                Ast::Not(Box::new(self.expression(Tok::Not.bp())?))
+            }
             Tok::LBracket => {
                 if matches!(self.cur(), Tok::Number(_) | Tok::Colon) {
                     let right = self.index_expression()?;
@@ -130,6 +151,7 @@ impl Parser {
                     let right = self.projection_rhs(Tok::Star.bp())?;
                     Ast::Projection(Box::new(Ast::Identity), Box::new(right))
                 } else {
+                    self.deeper()?; // larger frame, counted twice like `!`
                     self.multi_list()?
                 }
             }
@@ -213,6 +235,7 @@ impl Parser {
     }
 
     fn led_filter(&mut self, left: Ast) -> R<Ast> {
+        self.deeper()?; // larger frame, counted twice like `!`
         let cond = self.expression(0)?;
         self.expect(&Tok::RBracket)?;
         let right = if self.cur() == &Tok::Flatten { Ast::Identity } else { self.projection_rhs(Tok::Filter.bp())? };
@@ -275,6 +298,7 @@ impl Parser {
     }
 
     fn multi_hash(&mut self) -> R<Ast> {
+        self.deeper()?; // larger frame, counted twice like `!`
         let mut pairs = Vec::new();
         loop {
             let key = match self.advance() {

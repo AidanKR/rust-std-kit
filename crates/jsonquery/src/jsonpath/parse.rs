@@ -7,10 +7,15 @@ use super::{Arg, Call, CmpOp, Comparable, Error, Func, Logical, Query, Regex, Se
 /// Largest index allowed (I-JSON exact integers).
 const MAX_INT: i64 = (1 << 53) - 1;
 
+/// Deepest nesting of parentheses, filters and function calls; deeper queries are refused.
+/// Keeps the recursive parser and evaluator well inside a 2 MiB thread stack.
+const MAX_NEST: usize = 128;
+
 pub(super) struct P<'a> {
     pub(super) s: &'a str,
     pub(super) b: &'a [u8],
     pub(super) i: usize,
+    depth: usize,
 }
 
 pub(super) type R<T> = Result<T, Error>;
@@ -190,7 +195,19 @@ impl<'a> P<'a> {
         }
     }
 
+    fn nest(&mut self) -> R<()> {
+        self.depth += 1;
+        if self.depth > MAX_NEST { self.err("nesting too deep") } else { Ok(()) }
+    }
+
     fn logical(&mut self) -> R<Logical> {
+        self.nest()?;
+        let out = self.logical_inner();
+        self.depth -= 1;
+        out
+    }
+
+    fn logical_inner(&mut self) -> R<Logical> {
         let mut ors = vec![self.and()?];
         loop {
             let save = self.i;
@@ -278,6 +295,13 @@ impl<'a> P<'a> {
     }
 
     fn comparable(&mut self) -> R<Comparable> {
+        self.nest()?;
+        let out = self.comparable_inner();
+        self.depth -= 1;
+        out
+    }
+
+    fn comparable_inner(&mut self) -> R<Comparable> {
         match self.peek() {
             Some(b'$' | b'@') => {
                 let absolute = self.peek() == Some(b'$');
@@ -383,7 +407,7 @@ fn check_comparable(c: &Comparable, at: usize) -> R<()> {
 }
 
 pub(crate) fn parse(s: &str) -> R<Query> {
-    let mut p = P { s, b: s.as_bytes(), i: 0 };
+    let mut p = P { s, b: s.as_bytes(), i: 0, depth: 0 };
     if !p.eat(b'$') {
         return p.err("expected '$'");
     }
