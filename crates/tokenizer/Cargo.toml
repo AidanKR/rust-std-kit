@@ -15,7 +15,7 @@ exclude = ["tests/auto_load.rs", "tests/hf_compat.rs", "tests/tiktoken_compat.rs
 
 [dependencies]
 # workspace crate: reads tokenizer.json
-stdkit-json = { path = "../json", version = "0.1.2" }
+stdkit-json = { path = "../json", version = "0.1.3" }
 
 [lints]
 workspace = true
