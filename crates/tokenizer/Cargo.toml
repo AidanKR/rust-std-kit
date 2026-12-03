@@ -11,7 +11,7 @@ keywords = ["tokenizer", "tiktoken", "bpe", "llm", "token-count"]
 categories = ["text-processing", "artificial-intelligence"]
 # Compare tests and benchmarks need the reference tools in .refs/ (not shipped); the
 # published crate keeps only the tests that run on their own.
-exclude = ["tests/auto_load.rs", "tests/hf_compat.rs", "tests/tiktoken_compat.rs", "examples/bench.rs", "tools"]
+exclude = ["tests/auto_load.rs", "tests/hf_compat.rs", "tests/tiktoken_compat.rs", "examples/bench.rs", "examples/long_runs.rs", "tools"]
 
 [dependencies]
 # workspace crate: reads tokenizer.json
