@@ -242,41 +242,16 @@ impl Tiktoken {
         self.decode_bytes(ids).map(|b| String::from_utf8_lossy(&b).into_owned())
     }
 
-    /// Byte-pair merge of one piece, as tiktoken's `_byte_pair_merge`.
+    /// Byte-pair merge of one piece, as tiktoken's `_byte_pair_merge` (in O(n log n)).
     fn encode_piece(&self, piece: &[u8], out: &mut Vec<u32>) {
         if let Some(&r) = self.ranks.get(piece) {
             out.push(r);
             return;
         }
-        // parts[i] = (start offset, rank of the pair starting here)
-        let rank_of = |parts: &[(usize, u32)], i: usize| -> u32 {
-            match (parts.get(i), parts.get(i + 2)) {
-                (Some(&(s, _)), Some(&(e, _))) => self.ranks.get(&piece[s..e]).copied().unwrap_or(u32::MAX),
-                _ => u32::MAX,
-            }
-        };
-        let mut parts: Vec<(usize, u32)> = (0..=piece.len()).map(|i| (i, u32::MAX)).collect();
-        for i in 0..parts.len().saturating_sub(2) {
-            parts[i].1 = rank_of(&parts, i);
-        }
-        loop {
-            let (min_i, min_rank) = parts[..parts.len() - 1]
-                .iter()
-                .enumerate()
-                .map(|(i, &(_, r))| (i, r))
-                .min_by_key(|&(i, r)| (r, i))
-                .unwrap_or((0, u32::MAX));
-            if min_rank == u32::MAX {
-                break;
-            }
-            parts.remove(min_i + 1);
-            parts[min_i].1 = rank_of(&parts, min_i);
-            if min_i > 0 {
-                parts[min_i - 1].1 = rank_of(&parts, min_i - 1);
-            }
-        }
+        let rank = |_: &(), a: usize, _: usize, b: usize| self.ranks.get(&piece[a..b]).copied();
+        let parts = crate::merge::merge(piece.len(), &mut (), rank, |_, _, _, _| {});
         for w in parts.windows(2) {
-            let bytes = &piece[w[0].0..w[1].0];
+            let bytes = &piece[w[0]..w[1]];
             // every single byte is in a byte-level vocabulary; u32::MAX marks a gap otherwise
             out.push(self.ranks.get(bytes).copied().unwrap_or(u32::MAX));
         }

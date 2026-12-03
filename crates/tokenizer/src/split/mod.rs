@@ -120,6 +120,16 @@ impl<'a> Text<'a> {
         j
     }
 
+    /// End of the run of at most `max` chars matching `f` starting at `i`
+    /// (does not look further, so `\p{N}{1,3}` stays linear on long digit runs).
+    fn run_max(&self, i: usize, max: usize, f: impl Fn(char) -> bool) -> usize {
+        let mut j = i;
+        while j - i < max && self.at(j).is_some_and(&f) {
+            j += 1;
+        }
+        j
+    }
+
     /// Splits with `matcher`, which returns the end (exclusive) of the match at `i`.
     fn split(self, matcher: impl Fn(&Text<'_>, usize) -> Option<usize>) -> Vec<&'a str> {
         let mut out = Vec::new();
@@ -212,7 +222,7 @@ fn o200k_match(t: &Text<'_>, i: usize) -> Option<usize> {
     o200k_word_lower(t, i)
         .or_else(|| o200k_word_upper(t, i))
         .or_else(|| {
-            let n = t.run(i, is_n).min(i + 3);
+            let n = t.run_max(i, 3, is_n);
             (n > i).then_some(n)
         })
         .or_else(|| punct(t, i, |c| is_nl(c) || c == '/'))
@@ -242,7 +252,7 @@ fn cl100k_match(t: &Text<'_>, i: usize) -> Option<usize> {
         return Some(l);
     }
     // \p{N}{1,3}+
-    let n = t.run(i, is_n).min(i + 3);
+    let n = t.run_max(i, 3, is_n);
     if n > i {
         return Some(n);
     }

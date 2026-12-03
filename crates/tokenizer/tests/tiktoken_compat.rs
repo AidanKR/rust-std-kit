@@ -91,6 +91,27 @@ fn corpus() -> Vec<String> {
     c
 }
 
+/// Long runs with no split point (a quadratic merge or split takes seconds on these)
+/// and a 1 MB random mixed text.
+fn long_inputs() -> Vec<String> {
+    let mut c: Vec<String> = ["a", " ", "7", "A", "\n", "é", "한"].iter().map(|u| u.repeat(100_000)).collect();
+    c.push(format!("{}{}", "ab".repeat(50_000), "1".repeat(50_000)));
+    let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
+    const POOL: &[&str] = &[
+        "a", "b", "e", "t", "s", "Z", "Q", " ", " ", " ", "\n", "\t", "0", "5", "9", ".", ",", "'", "'s", "-", "/", "é", "한", "日",
+        "\u{301}", "😀", "the", " of", "ing", "  ", "\r\n",
+    ];
+    let mut s = String::new();
+    while s.len() < 1_000_000 {
+        // runs of one item now and then, so long pieces appear inside the mixed text too
+        let item = POOL[rng.below(POOL.len())];
+        let n = if rng.below(50) == 0 { 1 + rng.below(3000) } else { 1 };
+        s.push_str(&item.repeat(n));
+    }
+    c.push(s);
+    c
+}
+
 fn parse(ids: &str) -> Vec<u32> {
     if ids.is_empty() { Vec::new() } else { ids.split(',').map(|x| x.parse().unwrap()).collect() }
 }
@@ -211,4 +232,10 @@ for n in sys.stdin.read().split("\n")[:-1]:
         assert_eq!(ours, want, "model {n:?}: tiktoken says {t}");
     }
     eprintln!("model names: {} / {} same as tiktoken", names.len(), names.len());
+}
+
+#[test]
+fn long_runs_match_tiktoken() {
+    compare(Encoding::O200kBase, long_inputs(), "long runs");
+    compare(Encoding::Cl100kBase, long_inputs(), "long runs");
 }

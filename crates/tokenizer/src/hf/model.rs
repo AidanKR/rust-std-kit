@@ -65,16 +65,11 @@ impl Bpe {
             }
         }
         // merge the lowest-rank pair first; ties go to the leftmost pair
-        loop {
-            let best = syms
-                .windows(2)
-                .enumerate()
-                .filter_map(|(i, w)| self.merges.get(&(w[0], w[1])).map(|&(rank, id)| (rank, i, id)))
-                .min();
-            let Some((_, i, id)) = best else { break };
-            syms[i] = id;
-            syms.remove(i + 1);
-        }
-        out.extend(syms);
+        // (syms[a] is the id of the part starting at symbol a)
+        let merges = &self.merges;
+        let rank = |syms: &Vec<u32>, a: usize, m: usize, _: usize| merges.get(&(syms[a], syms[m])).map(|&(r, _)| r);
+        let apply = |syms: &mut Vec<u32>, a: usize, m: usize, _: usize| syms[a] = merges[&(syms[a], syms[m])].1;
+        let bounds = crate::merge::merge(syms.len(), &mut syms, rank, apply);
+        out.extend(bounds[..bounds.len() - 1].iter().map(|&a| syms[a]));
     }
 }
