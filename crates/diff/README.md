@@ -88,3 +88,7 @@ hunk마다 아래 순서로 찾는다. 앞 단계에서 찾으면 멈춘다.
   - 증상: hunk가 없는 git 항목(바이너리 파일)을 버렸다. unidiff는 경로와 함께 파일로 센다.
   - 수정: 이제 `diff --git`, `new file mode`, `deleted file mode`, `Binary files … differ` 줄에서 경로를 읽어 파일로 남긴다.
 - 실패 사례를 보려면 `STDKIT_DIFF_DUMP=<dir>`를 설정한다. 실패 사례를 그 폴더에 기록한다.
+
+---
+
+만든 사람: 이동혁 (Aidan Lee) · 문의: [loook.day](https://loook.day/#contact) · 저장소: [AidanKR/rust-std-kit](https://github.com/AidanKR/rust-std-kit)

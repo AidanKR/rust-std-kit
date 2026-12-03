@@ -94,3 +94,7 @@ readability 0.6.0(jsdom 31.0.1 위)과 trafilatura 2.4.0을 테스트가 실시�
 - collapse-whitespace (Copyright (c) 2014 Luc Thevenard): 공백 접기.
 
 문자 참조 표 `src/entities.rs`는 Python 3.12 `html.entities.html5`(WHATWG named character references 표)에서 `tools/gen_entities.py`로 생성했다.
+
+---
+
+만든 사람: 이동혁 (Aidan Lee) · 문의: [loook.day](https://loook.day/#contact) · 저장소: [AidanKR/rust-std-kit](https://github.com/AidanKR/rust-std-kit)

@@ -110,3 +110,7 @@ let sem = stdkit_split::semchunk(&text, 512, &|s: &str| enc.count(s));          
 - 역추적 폭주(`(a+)+$` 같은 패턴)는 Python `re`와 같이 오래 걸린다. 실측: `"a"*30 + "b"`에서 우리는 20초, Python은 25초 제한 안에 끝나지 않았다. 구분자 정규식은 믿을 수 있는 쪽에서만 받는다.
 - `chunk_size` 0, `chunk_overlap > chunk_size`: langchain의 ValueError 대신 panic(메시지 같은 조건).
 - semchunk: `chunk_size` 0은 panic. 한 글자가 `chunk_size`보다 크게 세어지면 그 글자 하나가 조각이 된다(semchunk는 RecursionError).
+
+---
+
+만든 사람: 이동혁 (Aidan Lee) · 문의: [loook.day](https://loook.day/#contact) · 저장소: [AidanKR/rust-std-kit](https://github.com/AidanKR/rust-std-kit)

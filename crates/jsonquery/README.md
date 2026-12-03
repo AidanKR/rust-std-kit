@@ -77,3 +77,7 @@ let top = stdkit_jsonquery::jmespath(&doc, "sort_by(users, &age)[-1].name")?;  /
 - I-Regexp(`match`, `search`): 그룹 중첩 128단계, 컴파일한 명령 20,000개를 넘는 패턴은 I-Regexp가 아닌 패턴처럼 매치되지 않는다.
 - 측정: 모든 한도 근처와 100,000단계 입력을 2 MiB 스택 스레드(디버그 빌드)에서 돌려 넘침 없이 오류가 나는 것을 확인했다(`tests/hostile.rs`).
 - CTS 715/715, JMESPath compliance 908/908은 그대로다.
+
+---
+
+만든 사람: 이동혁 (Aidan Lee) · 문의: [loook.day](https://loook.day/#contact) · 저장소: [AidanKR/rust-std-kit](https://github.com/AidanKR/rust-std-kit)

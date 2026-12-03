@@ -86,3 +86,7 @@ flow mapping 안 여러 줄 키, 탭으로 블록 컬렉션 들여쓰기 금지(
 
 - 읽기(파싱)는 중첩 512단계에서 오류로 멈춘다. 100,000단계 입력에서 확인했다.
 - 프로그램이 직접 만든 깊은 값은 막지 않는다. 100,000단계로 중첩해 만든 값을 `dump`에 넘기면 스택이 넘친다(실측). 외부 입력을 파싱해 만든 값은 512단계를 넘을 수 없어서 해당하지 않는다.
+
+---
+
+만든 사람: 이동혁 (Aidan Lee) · 문의: [loook.day](https://loook.day/#contact) · 저장소: [AidanKR/rust-std-kit](https://github.com/AidanKR/rust-std-kit)

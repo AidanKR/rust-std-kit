@@ -55,6 +55,11 @@ stdkit-html = "0.1"   # 외부 의존 0개. 빈 상태 release 빌드 0.5~3.2초
 
 옮긴 코드·데이터의 출처와 라이선스: [THIRD_PARTY.md](THIRD_PARTY.md) (원문은 [`licenses/`](licenses)).
 
+## 만든 사람
+
+이동혁 (Aidan Lee) — 30년 차 개발자. AI 에이전트가 쓰는 도구를 표준 라이브러리만으로 만들고, 기준 도구와 같은 입력으로 결과를 대조합니다.
+포팅, 대조 테스트, 성능 개선 같은 일을 맡기고 싶으면 [loook.day 문의](https://loook.day/#contact)로 연락 주세요.
+
 ## 라이선스
 
 다음 둘 중 하나를 골라 쓸 수 있다(`MIT OR Apache-2.0`).

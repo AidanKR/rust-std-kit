@@ -88,3 +88,7 @@ let m = hf.count(text);                             // Qwen·Mistral·Phi 등 HF
 ## 의존
 
 외부 crate 0개. `tokenizer.json`을 읽으려고 같은 workspace의 `stdkit-json`을 쓴다.
+
+---
+
+만든 사람: 이동혁 (Aidan Lee) · 문의: [loook.day](https://loook.day/#contact) · 저장소: [AidanKR/rust-std-kit](https://github.com/AidanKR/rust-std-kit)

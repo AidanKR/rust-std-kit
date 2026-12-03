@@ -96,3 +96,7 @@ Markdown 코드펜스와 앞뒤 설명문, `//` `/* */` `#` 주석, 작은따옴
 ## 의존
 
 외부 crate 0개. 같은 workspace의 `stdkit-json`(값 타입·직렬화)을 쓴다.
+
+---
+
+만든 사람: 이동혁 (Aidan Lee) · 문의: [loook.day](https://loook.day/#contact) · 저장소: [AidanKR/rust-std-kit](https://github.com/AidanKR/rust-std-kit)

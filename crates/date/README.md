@@ -92,3 +92,7 @@ dateparser 1.5.1의 동작을 실측해서 그대로 따랐다.
 | `find` 7,635줄 | 17.5ms | 5,451.4ms (311배) | 85.8ms (4.9배) |
 
 - 빈 상태 release 빌드: 0.74초.
+
+---
+
+만든 사람: 이동혁 (Aidan Lee) · 문의: [loook.day](https://loook.day/#contact) · 저장소: [AidanKR/rust-std-kit](https://github.com/AidanKR/rust-std-kit)

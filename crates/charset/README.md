@@ -78,3 +78,7 @@ let t = stdkit_charset::decode_with(&bytes, "koi8-r");
   - 생성 방법: `tools/gen_data.py`
 - `src/tables.rs`(단일 바이트 표)는 Python 3.12 코덱에서 같은 스크립트로 생성했다.
 - `data/euc-kr.bin`은 WHATWG Encoding Standard의 EUC-KR 색인에서 생성했다. BSD 3-Clause, Copyright © WHATWG. 원문: `licenses/whatwg-encoding-BSD-3-Clause.txt`.
+
+---
+
+만든 사람: 이동혁 (Aidan Lee) · 문의: [loook.day](https://loook.day/#contact) · 저장소: [AidanKR/rust-std-kit](https://github.com/AidanKR/rust-std-kit)

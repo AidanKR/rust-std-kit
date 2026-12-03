@@ -73,3 +73,7 @@ let hits = stdkit_fuzzy::fuse_search(&items, "lock", &Default::default()); // fu
 - 점수 계산은 rapidfuzz의 Python 참조 구현(`fuzz_py.py`, `distance/*_py.py`)을 옮긴 것이다. MIT License, Copyright © 2020-present Max Bachmann.
 - `src/alnum.rs`의 표는 rapidfuzz 3.14.6을 실행해서 얻었다.
 - `fuse_search`는 fuse.js 7.5.0의 Bitap 검색, 점수, 항목 길이 보정, 정렬을 옮긴 것이다. Apache License 2.0, Copyright 2017 Kirollos Risk.
+
+---
+
+만든 사람: 이동혁 (Aidan Lee) · 문의: [loook.day](https://loook.day/#contact) · 저장소: [AidanKR/rust-std-kit](https://github.com/AidanKR/rust-std-kit)
