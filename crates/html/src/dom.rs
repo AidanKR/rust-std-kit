@@ -1,5 +1,7 @@
 //! A small arena DOM.
 
+use std::cell::Cell;
+
 /// Index of a node in a [`Document`].
 ///
 /// ```
@@ -41,6 +43,8 @@ pub(crate) struct Node {
     pub(crate) kind: NodeKind,
     pub(crate) parent: Option<NodeId>,
     pub(crate) children: Vec<NodeId>,
+    /// Last known position in the parent's `children`; a hint, checked before use.
+    pub(crate) index: Cell<usize>,
 }
 
 /// A parsed HTML document.
@@ -58,12 +62,13 @@ pub struct Document {
 
 impl Document {
     pub(crate) fn new() -> Document {
-        Document { nodes: vec![Node { kind: NodeKind::Root, parent: None, children: Vec::new() }] }
+        Document { nodes: vec![Node { kind: NodeKind::Root, parent: None, children: Vec::new(), index: Cell::new(0) }] }
     }
 
     pub(crate) fn add(&mut self, parent: NodeId, kind: NodeKind) -> NodeId {
         let id = NodeId(self.nodes.len());
-        self.nodes.push(Node { kind, parent: Some(parent), children: Vec::new() });
+        let index = Cell::new(self.nodes[parent.0].children.len());
+        self.nodes.push(Node { kind, parent: Some(parent), children: Vec::new(), index });
         self.nodes[parent.0].children.push(id);
         id
     }
@@ -185,14 +190,63 @@ impl Document {
     pub(crate) fn create(&mut self, name: &str) -> NodeId {
         let id = NodeId(self.nodes.len());
         let kind = NodeKind::Element { name: name.to_string(), attrs: Vec::new() };
-        self.nodes.push(Node { kind, parent: None, children: Vec::new() });
+        self.nodes.push(Node { kind, parent: None, children: Vec::new(), index: Cell::new(0) });
         id
+    }
+
+    /// Parent of `id` and its position among the parent's children. Searches outward from the
+    /// cached position, so walking siblings while earlier ones are removed stays cheap.
+    pub(crate) fn position(&self, id: NodeId) -> Option<(NodeId, usize)> {
+        let p = self.nodes[id.0].parent?;
+        let kids = &self.nodes[p.0].children;
+        let hint = self.nodes[id.0].index.get().min(kids.len().checked_sub(1)?);
+        let i = match kids[..=hint].iter().rposition(|&k| k == id) {
+            Some(i) => i,
+            None => hint + kids[hint..].iter().position(|&k| k == id)?,
+        };
+        self.nodes[id.0].index.set(i);
+        Some((p, i))
+    }
+
+    /// The next node with the same parent.
+    pub(crate) fn next_sibling(&self, id: NodeId) -> Option<NodeId> {
+        let (p, i) = self.position(id)?;
+        let next = *self.nodes[p.0].children.get(i + 1)?;
+        self.nodes[next.0].index.set(i + 1);
+        Some(next)
     }
 
     /// Removes `id` from its parent (the subtree stays in the arena, unreachable).
     pub(crate) fn detach(&mut self, id: NodeId) {
-        if let Some(p) = self.nodes[id.0].parent.take() {
-            self.nodes[p.0].children.retain(|&c| c != id);
+        if let Some((p, i)) = self.position(id) {
+            let kids = &mut self.nodes[p.0].children;
+            kids.remove(i);
+            if let Some(&k) = kids.get(i) {
+                self.nodes[k.0].index.set(i);
+            }
+        }
+        self.nodes[id.0].parent = None;
+    }
+
+    /// [`Document::detach`] for many nodes at once, one pass over each affected parent.
+    pub(crate) fn detach_all(&mut self, ids: &[NodeId]) {
+        let mut gone = vec![false; self.nodes.len()];
+        let mut parents = Vec::new();
+        for &id in ids {
+            if let Some(p) = self.nodes[id.0].parent.take() {
+                gone[id.0] = true;
+                parents.push(p);
+            }
+        }
+        parents.sort_unstable();
+        parents.dedup();
+        for p in parents {
+            let mut kids = std::mem::take(&mut self.nodes[p.0].children);
+            kids.retain(|c| !gone[c.0]);
+            for (i, &k) in kids.iter().enumerate() {
+                self.nodes[k.0].index.set(i);
+            }
+            self.nodes[p.0].children = kids;
         }
     }
 
@@ -200,15 +254,29 @@ impl Document {
     pub(crate) fn append(&mut self, parent: NodeId, child: NodeId) {
         self.detach(child);
         self.nodes[child.0].parent = Some(parent);
+        self.nodes[child.0].index.set(self.nodes[parent.0].children.len());
         self.nodes[parent.0].children.push(child);
+    }
+
+    /// Moves all children of `from` to the end of `to`'s children, in order.
+    pub(crate) fn move_children(&mut self, from: NodeId, to: NodeId) {
+        let kids = std::mem::take(&mut self.nodes[from.0].children);
+        let base = self.nodes[to.0].children.len();
+        for (i, &k) in kids.iter().enumerate() {
+            self.nodes[k.0].parent = Some(to);
+            self.nodes[k.0].index.set(base + i);
+        }
+        self.nodes[to.0].children.extend(kids);
     }
 
     /// Puts `new` where `old` is; `old` becomes detached.
     pub(crate) fn replace(&mut self, old: NodeId, new: NodeId) {
         self.detach(new);
+        let found = self.position(old);
         let Some(p) = self.nodes[old.0].parent.take() else { return };
-        if let Some(slot) = self.nodes[p.0].children.iter_mut().find(|c| **c == old) {
-            *slot = new;
+        if let Some((_, i)) = found {
+            self.nodes[p.0].children[i] = new;
+            self.nodes[new.0].index.set(i);
         }
         self.nodes[new.0].parent = Some(p);
     }

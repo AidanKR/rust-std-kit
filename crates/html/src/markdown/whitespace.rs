@@ -30,6 +30,49 @@ pub(crate) fn js_ws(c: char) -> bool {
     )
 }
 
+/// Text nodes below `id` in document order, or in reverse.
+fn texts(doc: &Document, id: NodeId, rev: bool) -> impl Iterator<Item = &str> {
+    let mut stack = vec![id];
+    std::iter::from_fn(move || {
+        while let Some(n) = stack.pop() {
+            let kids = doc.children(n);
+            if rev {
+                stack.extend(kids.iter());
+            } else {
+                stack.extend(kids.iter().rev());
+            }
+            if let NodeKind::Text(t) = doc.kind(n) {
+                return Some(t.as_str());
+            }
+        }
+        None
+    })
+}
+
+/// The whitespace that `id`'s text content starts with (`end`: ends with), and whether the
+/// text has anything else; reads only as far as the first other character.
+pub(crate) fn edge_ws(doc: &Document, id: NodeId, end: bool) -> (String, bool) {
+    let mut parts = Vec::new();
+    let mut more = false;
+    for t in texts(doc, id, end) {
+        let rest = if end { t.trim_end_matches(js_ws) } else { t.trim_start_matches(js_ws) };
+        parts.push(if end { &t[rest.len()..] } else { &t[..t.len() - rest.len()] });
+        if !rest.is_empty() {
+            more = true;
+            break;
+        }
+    }
+    if end {
+        parts.reverse();
+    }
+    (parts.concat(), more)
+}
+
+/// First (`end`: last) character of `id`'s text content.
+pub(crate) fn edge_char(doc: &Document, id: NodeId, end: bool) -> Option<char> {
+    texts(doc, id, end).find_map(|t| if end { t.chars().next_back() } else { t.chars().next() })
+}
+
 struct State {
     prev_text: Option<NodeId>,
     keep_leading: bool,

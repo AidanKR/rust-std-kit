@@ -1,6 +1,12 @@
 //! Tree construction: tokens → [`Document`], with the HTML5 rules that matter for
 //! ordinary pages (implied end tags for `p`, `li`, `dt`/`dd`, table cells and rows,
 //! `option`; void elements; scoped end tags). Content is parsed as if inside `<body>`.
+//!
+//! At most `MAX_DEPTH` (512) elements are open at once; deeper start tags are appended to the
+//! deepest open element without being opened (as Blink does at 512), so tree depth, and with
+//! it every recursion and stack scan over it, stays bounded on hostile input.
+
+use std::collections::HashMap;
 
 use crate::dom::{Document, NodeId, NodeKind};
 use crate::tokenizer::{Token, Tokenizer};
@@ -9,6 +15,9 @@ const VOID: &[&str] = &[
     "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
     "keygen", "command", "basefont", "bgsound", "frame",
 ];
+
+/// Most elements open at once; a start tag beyond this depth is appended but not opened.
+pub(crate) const MAX_DEPTH: usize = 512;
 
 /// Start tags that close an open `<p>`.
 const CLOSES_P: &[&str] = &[
@@ -19,6 +28,28 @@ const CLOSES_P: &[&str] = &[
 
 /// Elements that bound "has an element in scope".
 const SCOPE: &[&str] = &["applet", "caption", "html", "table", "td", "th", "marquee", "object", "template"];
+
+/// Scope boundaries as bits, kept per open element so a scope search tests one byte per level.
+const IN_SCOPE: u8 = 1;
+const IN_BUTTON: u8 = 2;
+const IN_LIST: u8 = 4;
+const IN_TABLE: u8 = 8;
+const IN_HTML: u8 = 16;
+
+fn bounds_of(name: &str) -> u8 {
+    let mut b = 0;
+    if SCOPE.contains(&name) {
+        b |= IN_SCOPE;
+    }
+    match name {
+        "button" => b |= IN_BUTTON,
+        "ol" | "ul" => b |= IN_LIST,
+        "table" => b |= IN_TABLE,
+        "html" => b |= IN_HTML,
+        _ => {}
+    }
+    b
+}
 
 /// Elements that stop the search for an open `li` / `dd` / `dt` (HTML "special" minus address, div, p).
 const SPECIAL_STOP: &[&str] = &[
@@ -41,7 +72,7 @@ const SPECIAL_STOP: &[&str] = &[
 /// assert_eq!(doc.find_all(doc.root(), "p").len(), 2);
 /// ```
 pub fn parse(html: &str) -> crate::Document {
-    let mut b = Builder { doc: Document::new(), stack: vec![NodeId(0)], skip_newline: false };
+    let mut b = Builder { doc: Document::new(), stack: vec![NodeId(0)], bounds: vec![0], open: HashMap::new(), skip_newline: false };
     let mut tok = Tokenizer::new(html);
     while let Some(t) = tok.next_token() {
         b.token(t);
@@ -52,6 +83,11 @@ pub fn parse(html: &str) -> crate::Document {
 struct Builder {
     doc: Document,
     stack: Vec<NodeId>,
+    /// [`bounds_of`] for each element on `stack`.
+    bounds: Vec<u8>,
+    /// How many elements of each tag name are on `stack`, so that looking for one that is not
+    /// open needs no scan.
+    open: HashMap<String, usize>,
     /// A newline right after `<pre>`, `<listing>` or `<textarea>` is dropped.
     skip_newline: bool,
 }
@@ -65,14 +101,17 @@ impl Builder {
         self.doc.tag(id).unwrap_or("")
     }
 
-    /// Index in the stack of the nearest open `target` within scope (stops at `bounds`).
-    fn in_scope(&self, target: &[&str], bounds: &[&str]) -> Option<usize> {
-        for (i, &id) in self.stack.iter().enumerate().rev().take(self.stack.len() - 1) {
-            let n = self.name(id);
-            if target.contains(&n) {
+    /// Index in the stack of the nearest open `target` within scope (stops at an element
+    /// with one of the `bounds` bits).
+    fn in_scope(&self, target: &str, bounds: u8) -> Option<usize> {
+        if !self.open.contains_key(target) {
+            return None;
+        }
+        for i in (1..self.stack.len()).rev() {
+            if self.name(self.stack[i]) == target {
                 return Some(i);
             }
-            if bounds.contains(&n) {
+            if self.bounds[i] & bounds != 0 {
                 return None;
             }
         }
@@ -80,13 +119,25 @@ impl Builder {
     }
 
     fn pop_to(&mut self, i: usize) {
-        self.stack.truncate(i.max(1));
+        while self.stack.len() > i.max(1) {
+            self.pop();
+        }
+    }
+
+    fn pop(&mut self) {
+        let Some(id) = self.stack.pop() else { return };
+        self.bounds.pop();
+        let Some(NodeKind::Element { name, .. }) = self.doc.nodes.get(id.0).map(|n| &n.kind) else { return };
+        if let Some(c) = self.open.get_mut(name.as_str()) {
+            *c -= 1;
+            if *c == 0 {
+                self.open.remove(name.as_str());
+            }
+        }
     }
 
     fn close_p(&mut self) {
-        let mut bounds = SCOPE.to_vec();
-        bounds.push("button");
-        if let Some(i) = self.in_scope(&["p"], &bounds) {
+        if let Some(i) = self.in_scope("p", IN_SCOPE | IN_BUTTON) {
             self.pop_to(i);
         }
     }
@@ -132,7 +183,7 @@ impl Builder {
             "dd" | "dt" => self.close_list_item(&["dd", "dt"]),
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                 if matches!(self.name(self.current()), "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
-                    self.stack.pop();
+                    self.pop();
                 }
             }
             "td" | "th" => self.pop_while_current(&["td", "th"]),
@@ -143,12 +194,12 @@ impl Builder {
             "option" => self.pop_while_current(&["option"]),
             "optgroup" => self.pop_while_current(&["option", "optgroup"]),
             "a" => {
-                if let Some(i) = self.in_scope(&["a"], SCOPE) {
+                if let Some(i) = self.in_scope("a", IN_SCOPE) {
                     self.pop_to(i);
                 }
             }
             "button" => {
-                if let Some(i) = self.in_scope(&["button"], SCOPE) {
+                if let Some(i) = self.in_scope("button", IN_SCOPE) {
                     self.pop_to(i);
                 }
             }
@@ -156,19 +207,29 @@ impl Builder {
         }
         let cur = self.current();
         let id = self.doc.add(cur, NodeKind::Element { name: name.clone(), attrs });
-        if !VOID.contains(&n) {
+        if !VOID.contains(&n) && self.stack.len() <= MAX_DEPTH {
+            match self.open.get_mut(n) {
+                Some(c) => *c += 1,
+                None => {
+                    self.open.insert(name.clone(), 1);
+                }
+            }
             self.stack.push(id);
+            self.bounds.push(bounds_of(n));
         }
         self.skip_newline = matches!(n, "pre" | "listing" | "textarea");
     }
 
     fn pop_while_current(&mut self, names: &[&str]) {
         while self.stack.len() > 1 && names.contains(&self.name(self.current())) {
-            self.stack.pop();
+            self.pop();
         }
     }
 
     fn close_list_item(&mut self, names: &[&str]) {
+        if names.iter().all(|t| !self.open.contains_key(*t)) {
+            return;
+        }
         for i in (1..self.stack.len()).rev() {
             let n = self.name(self.stack[i]);
             if names.contains(&n) {
@@ -186,9 +247,7 @@ impl Builder {
             "html" | "head" | "body" | "frameset" => {}
             "br" => self.start("br".to_string(), Vec::new()),
             "p" => {
-                let mut bounds = SCOPE.to_vec();
-                bounds.push("button");
-                match self.in_scope(&["p"], &bounds) {
+                match self.in_scope("p", IN_SCOPE | IN_BUTTON) {
                     Some(i) => self.pop_to(i),
                     None => {
                         // `</p>` without an open p inserts an empty paragraph
@@ -198,19 +257,17 @@ impl Builder {
                 }
             }
             "li" => {
-                let mut bounds = SCOPE.to_vec();
-                bounds.extend(["ol", "ul"]);
-                if let Some(i) = self.in_scope(&["li"], &bounds) {
+                if let Some(i) = self.in_scope("li", IN_SCOPE | IN_LIST) {
                     self.pop_to(i);
                 }
             }
             _ => {
-                let bounds: &[&str] = if matches!(name, "td" | "th" | "tr" | "table" | "tbody" | "thead" | "tfoot") {
-                    &["html", "table"][..(if name == "table" { 1 } else { 2 })]
-                } else {
-                    SCOPE
+                let bounds = match name {
+                    "table" => IN_HTML,
+                    "td" | "th" | "tr" | "tbody" | "thead" | "tfoot" => IN_HTML | IN_TABLE,
+                    _ => IN_SCOPE,
                 };
-                if let Some(i) = self.in_scope(&[name], bounds) {
+                if let Some(i) = self.in_scope(name, bounds) {
                     self.pop_to(i);
                 }
             }
