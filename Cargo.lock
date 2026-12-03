@@ -4,54 +4,54 @@ version = 4
 
 [[package]]
 name = "stdkit-charset"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "stdkit-json",
 ]
 
 [[package]]
 name = "stdkit-date"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "stdkit-json",
 ]
 
 [[package]]
 name = "stdkit-diff"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "stdkit-fuzzy"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "stdkit-html"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "stdkit-json",
 ]
 
 [[package]]
 name = "stdkit-json"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "stdkit-json-repair"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "stdkit-json",
 ]
 
 [[package]]
 name = "stdkit-jsonquery"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "stdkit-json",
 ]
 
 [[package]]
 name = "stdkit-split"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "stdkit-html",
  "stdkit-json",
@@ -60,14 +60,14 @@ dependencies = [
 
 [[package]]
 name = "stdkit-tokenizer"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "stdkit-json",
 ]
 
 [[package]]
 name = "stdkit-yaml"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "stdkit-json",
 ]

@@ -98,3 +98,15 @@ let sem = stdkit_split::semchunk(&text, 512, &|s: &str| enc.count(s));          
 
 - `src/langchain.rs`와 `src/languages.rs`(`tools/gen_languages.py`로 생성)는 langchain-text-splitters 1.1.3을 옮긴 것이다. MIT License, Copyright (c) LangChain, Inc.
 - `src/semchunk.rs`는 semchunk 4.1.1을 옮긴 것이다. MIT License, Copyright (c) 2024-2026 Isaacus Pty Ltd and Umar Butler.
+
+## 공격 입력 한도 (2026-12-03 레드팀)
+
+- 한 글자짜리 반복(`x+`, `\s+`, `[...]*`, `.+`)은 재귀 없이 돈다. 200,000자 연속도 2 MiB 스택에서 통과한다.
+- 여러 글자 그룹의 반복(`(?:ab)+`)은 반복마다 재귀한다.
+  - 64자를 넘는 텍스트는 512 MiB 스택 스레드에서 맞춘다.
+  - 재귀가 100,000단계를 넘으면 메시지와 함께 panic한다. Python `re`에는 이 한도가 없다.
+  - 실측: `(?:ab)+`는 20,000자 통과, 200,000자에서 panic.
+- 그룹 중첩이 100단계를 넘는 패턴은 정규식으로 받지 않고 글자 그대로 쓴다.
+- 역추적 폭주(`(a+)+$` 같은 패턴)는 Python `re`와 같이 오래 걸린다. 실측: `"a"*30 + "b"`에서 우리는 20초, Python은 25초 제한 안에 끝나지 않았다. 구분자 정규식은 믿을 수 있는 쪽에서만 받는다.
+- `chunk_size` 0, `chunk_overlap > chunk_size`: langchain의 ValueError 대신 panic(메시지 같은 조건).
+- semchunk: `chunk_size` 0은 panic. 한 글자가 `chunk_size`보다 크게 세어지면 그 글자 하나가 조각이 된다(semchunk는 RecursionError).

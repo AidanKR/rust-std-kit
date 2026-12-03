@@ -69,3 +69,11 @@ let top = stdkit_jsonquery::jmespath(&doc, "sort_by(users, &age)[-1].name")?;  /
 
 - JMESPath 구현은 jmespath.py 1.1.0을 옮긴 것이다(MIT License, Copyright (c) 2013 Amazon.com, Inc. or its affiliates).
 - 유니코드 범주 표는 Unicode Character Database 15.0 데이터를 Python `unicodedata`로 뽑은 것이다.
+
+## 공격 입력 한도 (2026-12-03 레드팀)
+
+- JMESPath: 식의 중첩이 256단계를 넘으면 문법 오류다. `!`, `[`, `{`, `[?`는 2단계로 센다.
+- JSONPath: 괄호·필터·함수 호출의 중첩이 128단계를 넘으면 오류다.
+- I-Regexp(`match`, `search`): 그룹 중첩 128단계, 컴파일한 명령 20,000개를 넘는 패턴은 I-Regexp가 아닌 패턴처럼 매치되지 않는다.
+- 측정: 모든 한도 근처와 100,000단계 입력을 2 MiB 스택 스레드(디버그 빌드)에서 돌려 넘침 없이 오류가 나는 것을 확인했다(`tests/hostile.rs`).
+- CTS 715/715, JMESPath compliance 908/908은 그대로다.

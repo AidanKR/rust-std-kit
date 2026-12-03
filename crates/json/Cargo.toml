@@ -7,6 +7,11 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+keywords = ["json", "parser", "serializer", "std-only", "no-dependencies"]
+categories = ["parser-implementations", "encoding"]
+# Compare tests and benchmarks need the reference tools in .refs/ (not shipped); the
+# published crate keeps only the tests that run on their own.
+exclude = ["tests/python_compat.rs", "examples/bench.rs"]
 
 [dependencies]
 

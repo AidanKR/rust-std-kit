@@ -7,10 +7,15 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+keywords = ["json", "repair", "llm", "partial", "streaming"]
+categories = ["parser-implementations", "artificial-intelligence"]
+# Compare tests and benchmarks need the reference tools in .refs/ (not shipped); the
+# published crate keeps only the tests that run on their own.
+exclude = ["tests/compare_partial.rs", "tests/compare_tools.rs", "examples/bench.rs"]
 
 [dependencies]
 # workspace crate: the JSON value type and serializer
-stdkit-json = { path = "../json", version = "0.1.1" }
+stdkit-json = { path = "../json", version = "0.1.2" }
 
 [lints]
 workspace = true

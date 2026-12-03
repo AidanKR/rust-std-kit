@@ -7,6 +7,11 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+keywords = ["html", "markdown", "readability", "html-to-markdown", "parser"]
+categories = ["parser-implementations", "text-processing", "web-programming"]
+# Compare tests and benchmarks need the reference tools in .refs/ (not shipped); the
+# published crate keeps only the tests that run on their own.
+exclude = ["tests/compare_extract.rs", "tests/compare_markdown.rs", "examples/bench.rs", "tools"]
 
 [dependencies]
 

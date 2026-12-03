@@ -7,6 +7,11 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
+keywords = ["fuzzy", "levenshtein", "rapidfuzz", "fuzzy-search", "similarity"]
+categories = ["text-processing", "algorithms"]
+# Compare tests and benchmarks need the reference tools in .refs/ (not shipped); the
+# published crate keeps only the tests that run on their own.
+exclude = ["tests/compare_tools.rs", "tests/common", "examples/bench.rs"]
 
 [dependencies]
 

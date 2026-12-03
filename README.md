@@ -96,6 +96,13 @@ stdkit-html = "0.1"   # 외부 의존 0개. 빈 상태 release 빌드 0.5~3.2초
 
 대조용 외부 자료는 `.refs/`(git 제외)에 둔다: yaml-test-suite, npm `yaml` 2.9.1, PyYAML 6.0.3 venv, json-repair 0.64.9·partial-json-parser 0.2.1.1.post7 venv(Python 3.12), npm `jsonrepair` 3.15.0, npm `partial-json` 0.1.7, OpenAI `.tiktoken` 2개·HF `tokenizer.json` 3개, tiktoken 0.14.0·tokenizers 0.23.3(같은 3.12 venv), markdownify 1.2.4·trafilatura 2.4.0(같은 3.12 venv), npm turndown 7.2.5·@mozilla/readability 0.6.0·jsdom 31.0.1, Readability 테스트 페이지 130개(git ab4027a), unidiff 1.0.1·diff-match-patch 20241021(같은 3.12 venv), npm diff 9.0.0·diff-match-patch 1.0.5, rapidfuzz 3.14.6(같은 3.12 venv), npm fuse.js 7.5.0, JSONPath CTS(20ebdcc)·JMESPath compliance tests(jmespath.py 2812594), jmespath 1.1.0·python-jsonpath 2.2.2·jsonpath-rfc9535 2.0.2(같은 3.12 venv), npm jsonpath-plus 11.3.0, dateparser 1.5.1(같은 3.12 venv), npm chrono-node 2.10.3, langchain-text-splitters 1.1.3·semchunk 4.1.1(같은 3.12 venv, 의존성 없이), chardet 7.7.0(같은 3.12 venv, charset-normalizer 3.5.3은 이미 있음), npm jschardet 4.1.0.
 
+## 버전과 MSRV
+
+- MSRV(지원하는 가장 오래된 Rust): 1.98, edition 2024. 1.98.1에서 검증했고, 1.98 미만은 재지 않았다.
+- 버전 정책: 0.1.x 안에서는 공개 API를 깨지 않는다. 깨는 변경은 0.2.0으로 낸다.
+- crates.io 패키지에는 혼자 도는 테스트(doc-test, 속성 테스트, `tests/hostile.rs`)만 넣는다.
+  기준 도구와 대조하는 테스트는 이 저장소에서 `.refs/`를 갖춘 뒤 돌린다.
+
 ## 실행
 
 ```bash
