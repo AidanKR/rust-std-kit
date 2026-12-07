@@ -6,18 +6,18 @@ AI 에이전트가 자주 쓰는 10가지 일을 외부 crate 없이 처리한�
 
 ## 10개 한눈에
 
-| # | crate | 하는 일 | 한 줄 호출 |
-|---|---|---|---|
-| 1 | [`stdkit-yaml`](crates/yaml) | YAML 읽기·쓰기 | `stdkit_yaml::load(s)?` / `dump(&y)` |
-| 2 | [`stdkit-json-repair`](crates/json-repair) | 깨진 LLM JSON 고치기, 스트리밍 부분 파싱 | `stdkit_json_repair::repair_value(s)?` |
-| 3 | [`stdkit-tokenizer`](crates/tokenizer) | 모델별 토큰 수 | `stdkit_tokenizer::count("gpt-4o", s)?` |
-| 4 | [`stdkit-html`](crates/html) | HTML → 마크다운, 본문 추출 | `stdkit_html::to_markdown(s)` / `extract(s)` |
-| 5 | [`stdkit-diff`](crates/diff) | diff 만들기, LLM diff 적용 | `stdkit_diff::apply(&old, &diff)?` |
-| 6 | [`stdkit-fuzzy`](crates/fuzzy) | 퍼지 문자열 매칭·검색 | `stdkit_fuzzy::extract_one(q, &choices)` |
-| 7 | [`stdkit-jsonquery`](crates/jsonquery) | JSONPath(RFC 9535)·JMESPath | `stdkit_jsonquery::jsonpath(&doc, "$..name")?` |
-| 8 | [`stdkit-date`](crates/date) | 자연어 날짜·시각 | `stdkit_date::parse("next friday at 5pm", now)` |
-| 9 | [`stdkit-split`](crates/split) | RAG 텍스트 분할 | `stdkit_split::RecursiveSplitter::new(1000, 200).split(s)` |
-| 10 | [`stdkit-charset`](crates/charset) | 문자 인코딩 감지·디코딩(UTF, 단일 바이트, CP949·EUC-KR) | `stdkit_charset::detect(&bytes).encoding` |
+| # | crate | 하는 일 | 한 줄 호출 | 받기·문서 |
+|---|---|---|---|---|
+| 1 | [`stdkit-yaml`](crates/yaml) | YAML 읽기·쓰기 | `stdkit_yaml::load(s)?` / `dump(&y)` | [crates.io](https://crates.io/crates/stdkit-yaml) · [docs](https://docs.rs/stdkit-yaml) |
+| 2 | [`stdkit-json-repair`](crates/json-repair) | 깨진 LLM JSON 고치기, 스트리밍 부분 파싱 | `stdkit_json_repair::repair_value(s)?` | [crates.io](https://crates.io/crates/stdkit-json-repair) · [docs](https://docs.rs/stdkit-json-repair) |
+| 3 | [`stdkit-tokenizer`](crates/tokenizer) | 모델별 토큰 수 | `stdkit_tokenizer::count("gpt-4o", s)?` | [crates.io](https://crates.io/crates/stdkit-tokenizer) · [docs](https://docs.rs/stdkit-tokenizer) |
+| 4 | [`stdkit-html`](crates/html) | HTML → 마크다운, 본문 추출 | `stdkit_html::to_markdown(s)` / `extract(s)` | [crates.io](https://crates.io/crates/stdkit-html) · [docs](https://docs.rs/stdkit-html) |
+| 5 | [`stdkit-diff`](crates/diff) | diff 만들기, LLM diff 적용 | `stdkit_diff::apply(&old, &diff)?` | [crates.io](https://crates.io/crates/stdkit-diff) · [docs](https://docs.rs/stdkit-diff) |
+| 6 | [`stdkit-fuzzy`](crates/fuzzy) | 퍼지 문자열 매칭·검색 | `stdkit_fuzzy::extract_one(q, &choices)` | [crates.io](https://crates.io/crates/stdkit-fuzzy) · [docs](https://docs.rs/stdkit-fuzzy) |
+| 7 | [`stdkit-jsonquery`](crates/jsonquery) | JSONPath(RFC 9535)·JMESPath | `stdkit_jsonquery::jsonpath(&doc, "$..name")?` | [crates.io](https://crates.io/crates/stdkit-jsonquery) · [docs](https://docs.rs/stdkit-jsonquery) |
+| 8 | [`stdkit-date`](crates/date) | 자연어 날짜·시각 | `stdkit_date::parse("next friday at 5pm", now)` | [crates.io](https://crates.io/crates/stdkit-date) · [docs](https://docs.rs/stdkit-date) |
+| 9 | [`stdkit-split`](crates/split) | RAG 텍스트 분할 | `stdkit_split::RecursiveSplitter::new(1000, 200).split(s)` | [crates.io](https://crates.io/crates/stdkit-split) · [docs](https://docs.rs/stdkit-split) |
+| 10 | [`stdkit-charset`](crates/charset) | 문자 인코딩 감지·디코딩(UTF, 단일 바이트, CP949·EUC-KR) | `stdkit_charset::detect(&bytes).encoding` | [crates.io](https://crates.io/crates/stdkit-charset) · [docs](https://docs.rs/stdkit-charset) |
 
 보관: [`stdkit-json`](crates/json) — JSON 파싱·직렬화(`stdkit_json::from_str(s)?`). 다른 crate가 값 타입으로 쓴다.
 
