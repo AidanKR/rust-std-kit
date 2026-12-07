@@ -3,6 +3,8 @@
 여러 모델의 토큰 계산 (Python `tiktoken`, Hugging Face `tokenizers` 대응). 표준 라이브러리만 사용.
 
 ```rust
+// 어휘 파일은 들어 있지 않다. o200k_base.tiktoken(3,613,922바이트, cl100k는 1,681,126바이트)을
+// $TIKTOKEN_CACHE_DIR에 두거나 Python tiktoken을 한 번 돌려 둔다. 없으면 받을 주소가 담긴 NotFound 오류.
 let n = stdkit_tokenizer::count("gpt-4o", text)?;   // OpenAI 모델 이름 또는 "o200k_base"
 let hf = stdkit_tokenizer::HfTokenizer::from_file("tokenizer.json")?;
 let m = hf.count(text);                             // Qwen·Mistral·Phi 등 HF BPE

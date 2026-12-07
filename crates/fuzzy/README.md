@@ -7,6 +7,7 @@ let best = stdkit_fuzzy::extract_one("cargo clipy", &commands);   // 가장 비�
 let s = stdkit_fuzzy::wratio("New York", "new york city");       // 0~100 점수
 let d = stdkit_fuzzy::levenshtein("clipy", "clippy");            // 편집 거리
 let hits = stdkit_fuzzy::fuse_search(&items, "lock", &Default::default()); // fuse.js
+let k = stdkit_fuzzy::partial_ratio(&stdkit_fuzzy::jamo("세숀"), &stdkit_fuzzy::jamo("세션")); // 한글 자모 단위: 80.0 (그냥은 66.7)
 ```
 
 ## 들어 있는 것
@@ -14,6 +15,9 @@ let hits = stdkit_fuzzy::fuse_search(&items, "lock", &Default::default()); // fu
 - **거리:** `levenshtein`(가중치판 포함), `indel`, `lcs_seq`, `hamming`, `osa`, `damerau_levenshtein`, `jaro`, `jaro_winkler`, `normalized_similarity(Metric, ..)`.
 - **점수 (rapidfuzz `fuzz`):** `ratio`, `partial_ratio`, `token_sort_ratio`, `token_set_ratio`, `token_ratio`, `partial_token_*`, `wratio`, `qratio`.
 - **후보 고르기 (rapidfuzz `process`, `utils`):** `extract`, `extract_one`, `extract_with`(점수 함수·전처리·개수·하한 지정), `default_process`.
+- **한글 자모 분해 (rapidfuzz에 없음):** `jamo`는 완성형 한글 음절을 초성·중성·종성 자모로 나눈다. 두 문자열에 모두 씌운 뒤 점수를 매기면 자모 하나 틀린 오타가 글자 하나 차이로 계산된다.
+  - 실측 (2026-12-07): `partial_ratio("세숀","세션")` 66.7 → 80.0, `wratio` 50.0 → 80.0. `("데이타","데이터")` partial 80.0 → 90.9.
+  - 음절 11,172개 전부 Python `unicodedata`의 분해와 자모 이름이 같다. 한글이 아닌 글자는 그대로 둔다.
 - **fuse.js `search`:** `fuse_search`. Bitap 방식으로 위치·거리·임계값 점수를 매기고, 항목 길이 보정과 정렬까지 fuse.js와 같다.
   - 빈 검색어는 결과 없음으로 돌려준다. fuse.js는 이때 모든 항목을 점수 없이 돌려준다.
 

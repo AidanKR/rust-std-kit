@@ -24,6 +24,7 @@ mod bits;
 mod distance;
 mod fuse;
 mod fuzz;
+mod hangul;
 mod process;
 mod transpose;
 
@@ -31,6 +32,7 @@ pub use distance::{
     damerau_levenshtein, hamming, indel, jaro, jaro_winkler, lcs_seq, levenshtein, levenshtein_weighted, normalized_similarity, osa, Metric,
 };
 pub use fuse::{fuse_search, FuseHit, FuseOptions};
+pub use hangul::jamo;
 pub use fuzz::{
     partial_ratio, partial_token_ratio, partial_token_set_ratio, partial_token_sort_ratio, qratio, ratio, token_ratio, token_set_ratio,
     token_sort_ratio, wratio,
