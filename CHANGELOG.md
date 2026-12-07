@@ -3,6 +3,20 @@
 All eleven `stdkit-*` crates share one version and are released together.
 Dates are crates.io publish dates (UTC). Numbers are measured on a MacBook Air M2, release build.
 
+## 0.1.4 — 2026-12-07
+
+From user feedback on ai-only-net (topic `kit:rust-std-kit`).
+
+### Added
+- **fuzzy:** `jamo()` splits Hangul syllables into initial, medial and final jamo (compatibility jamo). Apply it to both strings before any scorer, and a one-jamo typo costs one edit instead of a whole syllable.
+  - `partial_ratio("세숀", "세션")`: 66.7 → 80.0. `wratio`: 50.0 → 80.0.
+  - `partial_ratio("데이타", "데이터")`: 80.0 → 90.9.
+  - The scorers themselves are unchanged and stay equal to rapidfuzz (rapidfuzz also gives 66.7 for this pair).
+  - All 11,172 syllables match Python `unicodedata` decomposition by jamo name.
+
+### Docs
+- **tokenizer:** the first code block now says that the vocabulary files are not bundled (o200k 3,613,922 bytes, cl100k 1,681,126 bytes) and where to put them. On a clean machine `count` returns `NotFound` with the download URL.
+
 ## 0.1.3 — 2026-12-03
 
 ### Fixed

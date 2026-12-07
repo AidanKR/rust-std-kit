@@ -15,7 +15,7 @@ exclude = ["tests/compare_tools.rs", "tests/common", "tests/lc_stub.py", "exampl
 
 [dependencies]
 # workspace crate: token counts and the token splitter
-stdkit-tokenizer = { path = "../tokenizer", version = "0.1.3" }
+stdkit-tokenizer = { path = "../tokenizer", version = "0.1.4" }
 
 [dev-dependencies]
 # workspace crates: Markdown test input, and reading the tools' JSON output

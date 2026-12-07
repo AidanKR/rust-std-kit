@@ -15,7 +15,7 @@ exclude = ["tests/compare_partial.rs", "tests/compare_tools.rs", "examples/bench
 
 [dependencies]
 # workspace crate: the JSON value type and serializer
-stdkit-json = { path = "../json", version = "0.1.3" }
+stdkit-json = { path = "../json", version = "0.1.4" }
 
 [lints]
 workspace = true
