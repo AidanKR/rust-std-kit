@@ -25,6 +25,10 @@ name = "stdkit-fuzzy"
 version = "0.1.4"
 
 [[package]]
+name = "stdkit-hangul"
+version = "0.1.4"
+
+[[package]]
 name = "stdkit-html"
 version = "0.1.4"
 dependencies = [

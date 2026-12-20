@@ -1,0 +1,18 @@
+[package]
+name = "stdkit-hangul"
+description = "Korean Hangul utilities equal to es-hangul: disassemble, assemble, choseong search, josa, numbers in Korean words. std only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["hangul", "korean", "jamo", "choseong", "josa"]
+categories = ["text-processing", "internationalization"]
+# The compare test runs es-hangul from .refs/ (not shipped); the generator needs Node.
+exclude = ["tests/compare_tools.rs", "tools", "examples/bench.rs"]
+
+[dependencies]
+
+[lints]
+workspace = true

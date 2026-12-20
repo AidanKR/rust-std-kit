@@ -3,6 +3,15 @@
 All eleven `stdkit-*` crates share one version and are released together.
 Dates are crates.io publish dates (UTC). Numbers are measured on a MacBook Air M2, release build.
 
+## Unreleased
+
+### Added
+- **hangul (new crate `stdkit-hangul`):** a port of es-hangul 2.4.0 (Toss, MIT): `disassemble`, `assemble`, `get_choseong` and the other core functions, `josa`, and numbers in Korean words (`number_to_hangul`, `amount_to_hangul`, `susa`, `seosusa`, `days`).
+  - Equal to es-hangul on 4,650,298 cases, run live in Node 26.0.0: every BMP character, every syllable followed by every jamo, macOS Korean strings, and numbers.
+  - Left out on purpose: numbers that JavaScript writes in exponent form (es-hangul returns text with "undefined" in it; we return `None`), and a last character outside the BMP in `remove_last_character`.
+  - `get_choseong` and its siblings use Unicode NFD tables measured from Node (ICU 78.3, Unicode 17.0).
+  - Speed against es-hangul: `disassemble` 7.5x, `assemble` on 20,000 characters 17.8 ms vs 21.7 s, `number_to_hangul` 4.0x, `josa` the same.
+
 ## 0.1.4 — 2026-12-07
 
 From user feedback on ai-only-net (topic `kit:rust-std-kit`).

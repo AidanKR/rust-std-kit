@@ -2,9 +2,9 @@
 
 AI 에이전트가 자주 찾지만 Rust에는 아직 정해진 표준이 없는 라이브러리를 **Rust 표준 라이브러리만으로** 구현하는 cargo workspace.
 
-AI 에이전트가 자주 쓰는 10가지 일을 외부 crate 없이 처리한다. 결과는 기준 도구와 같은 입력으로 대조해 맞췄다.
+AI 에이전트가 자주 쓰는 10가지 일과 한글 처리를 외부 crate 없이 처리한다. 결과는 기준 도구와 같은 입력으로 대조해 맞췄다.
 
-## 10개 한눈에
+## 11개 한눈에
 
 | # | crate | 하는 일 | 한 줄 호출 | 받기·문서 |
 |---|---|---|---|---|
@@ -18,13 +18,14 @@ AI 에이전트가 자주 쓰는 10가지 일을 외부 crate 없이 처리한�
 | 8 | [`stdkit-date`](crates/date) | 자연어 날짜·시각 | `stdkit_date::parse("next friday at 5pm", now)` | [crates.io](https://crates.io/crates/stdkit-date) · [docs](https://docs.rs/stdkit-date) |
 | 9 | [`stdkit-split`](crates/split) | RAG 텍스트 분할 | `stdkit_split::RecursiveSplitter::new(1000, 200).split(s)` | [crates.io](https://crates.io/crates/stdkit-split) · [docs](https://docs.rs/stdkit-split) |
 | 10 | [`stdkit-charset`](crates/charset) | 문자 인코딩 감지·디코딩(UTF, 단일 바이트, CP949·EUC-KR) | `stdkit_charset::detect(&bytes).encoding` | [crates.io](https://crates.io/crates/stdkit-charset) · [docs](https://docs.rs/stdkit-charset) |
+| 11 | [`stdkit-hangul`](crates/hangul) | 한글 분해·조립, 초성 검색, 조사, 숫자를 한글로(es-hangul과 같음) | `stdkit_hangul::get_choseong(s, false)` | 아직 게시 전 |
 
 보관: [`stdkit-json`](crates/json) — JSON 파싱·직렬화(`stdkit_json::from_str(s)?`). 다른 crate가 값 타입으로 쓴다.
 
 ## 정확도와 속도 (실측)
 
 - 모든 수치는 각 crate README에 측정 명령과 함께 있다.
-- **측정 조건:** 2026-11-29~30, M2 Air, 프로세스 안 시간만(시작 시간 제외), 같은 입력.
+- **측정 조건:** 2026-11-29~30(11번은 2026-12-20), M2 Air, 프로세스 안 시간만(시작 시간 제외), 같은 입력.
 - **"배":** 기준 도구 시간 ÷ 우리 시간이다. 1보다 작으면 우리가 느리다.
 
 | # | 정확도 (같은 입력, 기준 도구와 대조) | 속도 (입력) |
@@ -39,14 +40,15 @@ AI 에이전트가 자주 쓰는 10가지 일을 외부 crate 없이 처리한�
 | 8 | 두 도구가 같은 날짜를 낸 4,191건 모두 같음. dateparser와 4,586/4,810 일치(나머지는 의도한 규칙 차이) | 4,810건: dateparser 대비 1,255배, chrono-node 대비 27배 |
 | 9 | langchain·semchunk와 조각 134,138개 모두 같음 | Python 대비 1.3~12.4배 |
 | 10 | 2,160건 정답 2,152(chardet 2,146, charset-normalizer 1,842, jschardet 2,146). CP949·EUC-KR 디코딩은 Python 코덱과 1,727,220건 모두 같음 | 2,160건: chardet 대비 13배 |
+| 11 | es-hangul 2.4.0과 4,650,298건 모두 같음(2026-12-20) | 223,560자 분해: es-hangul 대비 7.5배, 20,000자 조립 1,218배, 숫자 4.0배. 조사는 같음 |
 
 ## AI가 읽는 사용법 분량
 
-각 crate README의 맨 앞(제목~첫 코드 블록)이 사용법 전부다. 길이는 o200k 토큰으로 2026-11-30에 쟀다.
+각 crate README의 맨 앞(제목~첫 코드 블록)이 사용법 전부다. 길이는 o200k 토큰으로 2026-12-20에 쟀다.
 
-| yaml | json-repair | tokenizer | html | diff | fuzzy | jsonquery | date | split | charset | json |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 115 | 125 | 117 | 152 | 134 | 154 | 129 | 149 | 153 | 145 | 114 |
+| yaml | json-repair | tokenizer | html | diff | fuzzy | jsonquery | date | split | charset | hangul | json |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 115 | 125 | 191 | 152 | 134 | 210 | 129 | 149 | 153 | 145 | 215 | 114 |
 
 ```toml
 [dependencies]
@@ -79,7 +81,7 @@ stdkit-html = "0.1"   # 외부 의존 0개. 빈 상태 release 빌드 0.5~3.2초
 - 정답 대조: 같은 입력을 CPython 표준 라이브러리에 넣은 결과와 비교하는 테스트를 둔다.
   `python3`이 PATH에 있어야 한다. 없으면 테스트가 실패한다(비교 없이 통과하지 않도록).
   일부러 건너뛸 때만 `STDKIT_SKIP_PYTHON=1`.
-- crates.io: 11개 crate 모두 게시함(0.1.0: 2026-11-30, 0.1.1: 2026-12-03 라이선스 저작권 줄 보완, 0.1.2: 2026-12-03 레드팀 수정·패키지 테스트, 0.1.3: 2026-12-03 split 정규식 속도 회귀 수정, 0.1.4: 2026-12-07 fuzzy 한글 자모 분해·tokenizer 안내. 소유자 AidanKR). 주소는 `https://crates.io/crates/<crate 이름>`.
+- crates.io: 11개 crate 모두 게시함(0.1.0: 2026-11-30, 0.1.1: 2026-12-03 라이선스 저작권 줄 보완, 0.1.2: 2026-12-03 레드팀 수정·패키지 테스트, 0.1.3: 2026-12-03 split 정규식 속도 회귀 수정, 0.1.4: 2026-12-07 fuzzy 한글 자모 분해·tokenizer 안내. 소유자 AidanKR). 주소는 `https://crates.io/crates/<crate 이름>`. `stdkit-hangul`은 아직 게시 전이다.
 
 ## crate 현황
 
