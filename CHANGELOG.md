@@ -1,9 +1,11 @@
 # Changelog
 
-All eleven `stdkit-*` crates share one version and are released together.
+The first ten `stdkit-*` crates share one version and are released together. `stdkit-hangul` joined at 0.1.5; the other ten stay at 0.1.4 until they change.
 Dates are crates.io publish dates (UTC). Numbers are measured on a MacBook Air M2, release build.
 
-## Unreleased
+## 0.1.5 — 2026-12-20
+
+Only `stdkit-hangul` is published at this version.
 
 ### Added
 - **hangul (new crate `stdkit-hangul`):** a port of es-hangul 2.4.0 (Toss, MIT): `disassemble`, `assemble`, `get_choseong` and the other core functions, `josa`, and numbers in Korean words (`number_to_hangul`, `amount_to_hangul`, `susa`, `seosusa`, `days`).

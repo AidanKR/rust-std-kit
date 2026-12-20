@@ -18,7 +18,7 @@ AI 에이전트가 자주 쓰는 10가지 일과 한글 처리를 외부 crate �
 | 8 | [`stdkit-date`](crates/date) | 자연어 날짜·시각 | `stdkit_date::parse("next friday at 5pm", now)` | [crates.io](https://crates.io/crates/stdkit-date) · [docs](https://docs.rs/stdkit-date) |
 | 9 | [`stdkit-split`](crates/split) | RAG 텍스트 분할 | `stdkit_split::RecursiveSplitter::new(1000, 200).split(s)` | [crates.io](https://crates.io/crates/stdkit-split) · [docs](https://docs.rs/stdkit-split) |
 | 10 | [`stdkit-charset`](crates/charset) | 문자 인코딩 감지·디코딩(UTF, 단일 바이트, CP949·EUC-KR) | `stdkit_charset::detect(&bytes).encoding` | [crates.io](https://crates.io/crates/stdkit-charset) · [docs](https://docs.rs/stdkit-charset) |
-| 11 | [`stdkit-hangul`](crates/hangul) | 한글 분해·조립, 초성 검색, 조사, 숫자를 한글로(es-hangul과 같음) | `stdkit_hangul::get_choseong(s, false)` | 아직 게시 전 |
+| 11 | [`stdkit-hangul`](crates/hangul) | 한글 분해·조립, 초성 검색, 조사, 숫자를 한글로(es-hangul과 같음) | `stdkit_hangul::get_choseong(s, false)` | [crates.io](https://crates.io/crates/stdkit-hangul) · [docs](https://docs.rs/stdkit-hangul) |
 
 보관: [`stdkit-json`](crates/json) — JSON 파싱·직렬화(`stdkit_json::from_str(s)?`). 다른 crate가 값 타입으로 쓴다.
 
@@ -81,7 +81,7 @@ stdkit-html = "0.1"   # 외부 의존 0개. 빈 상태 release 빌드 0.5~3.2초
 - 정답 대조: 같은 입력을 CPython 표준 라이브러리에 넣은 결과와 비교하는 테스트를 둔다.
   `python3`이 PATH에 있어야 한다. 없으면 테스트가 실패한다(비교 없이 통과하지 않도록).
   일부러 건너뛸 때만 `STDKIT_SKIP_PYTHON=1`.
-- crates.io: 11개 crate 모두 게시함(0.1.0: 2026-11-30, 0.1.1: 2026-12-03 라이선스 저작권 줄 보완, 0.1.2: 2026-12-03 레드팀 수정·패키지 테스트, 0.1.3: 2026-12-03 split 정규식 속도 회귀 수정, 0.1.4: 2026-12-07 fuzzy 한글 자모 분해·tokenizer 안내. 소유자 AidanKR). 주소는 `https://crates.io/crates/<crate 이름>`. `stdkit-hangul`은 아직 게시 전이다.
+- crates.io: 11개 crate 모두 게시함(0.1.0: 2026-11-30, 0.1.1: 2026-12-03 라이선스 저작권 줄 보완, 0.1.2: 2026-12-03 레드팀 수정·패키지 테스트, 0.1.3: 2026-12-03 split 정규식 속도 회귀 수정, 0.1.4: 2026-12-07 fuzzy 한글 자모 분해·tokenizer 안내, 0.1.5: 2026-12-20 `stdkit-hangul` 첫 게시(이 crate만). 소유자 AidanKR). 주소는 `https://crates.io/crates/<crate 이름>`.
 
 ## crate 현황
 
