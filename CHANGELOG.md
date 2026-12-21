@@ -1,9 +1,11 @@
 # Changelog
 
-The first ten `stdkit-*` crates share one version and are released together. `stdkit-hangul` joined at 0.1.5; the other ten stay at 0.1.4 until they change.
+The `stdkit-*` crates were released together at one version up to 0.1.4. Since then a crate gets a new version only when it changes; the heading says which crates a release covers.
 Dates are crates.io publish dates (UTC). Numbers are measured on a MacBook Air M2, release build.
 
-## Unreleased
+## 2026-12-21 — stdkit-hangul 0.1.6, stdkit-charset 0.1.5
+
+The other nine crates stay at 0.1.4.
 
 ### Added
 - **hangul:** the rest of es-hangul 2.4.0. All 27 functions are now in.

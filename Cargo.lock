@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "stdkit-charset"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "stdkit-json",
 ]
@@ -26,7 +26,7 @@ version = "0.1.4"
 
 [[package]]
 name = "stdkit-hangul"
-version = "0.1.5"
+version = "0.1.6"
 
 [[package]]
 name = "stdkit-html"
