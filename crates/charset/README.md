@@ -1,11 +1,12 @@
 # stdkit-charset
 
-문자 인코딩 감지. 표준 라이브러리만 사용 (chardet·charset-normalizer·jschardet 대응). UTF 계열, 단일 바이트, CP949·EUC-KR은 디코딩까지 한다.
+문자 인코딩 감지. 표준 라이브러리만 사용 (chardet·charset-normalizer·jschardet 대응). UTF 계열, 단일 바이트, CP949·EUC-KR은 디코딩까지 하고, 인코딩도 한다.
 
 ```rust
 let d = stdkit_charset::detect(&bytes);            // d.encoding: "cp1251", "euc_jp", "big5", ... (Python 코덱 이름)
 let (text, enc) = stdkit_charset::decode(&bytes)?;  // 텍스트까지
 let t = stdkit_charset::decode_with(&bytes, "koi8-r");
+let b = stdkit_charset::encode_with("한글", "cp949");   // Some([0xC7, 0xD1, 0xB1, 0xDB])
 ```
 
 ## 감지 순서
@@ -31,6 +32,15 @@ let t = stdkit_charset::decode_with(&bytes, "koi8-r");
   - 실제 한국어 문자열(macOS 번역 표) 90,446개를 두 코덱으로 인코딩한 것: 모두 같음.
 - 속도: 1.2MB CP949 텍스트를 우리 2.67ms, Python `cp949`(C 구현) 3.23ms에 디코딩한다. 5회 중 최고 기록이다.
 - 일본어·중국어 레거시 인코딩(CP932, EUC-JP, GB18030, Big5)은 감지만 한다.
+
+## 한국어 인코딩 (CP949 · EUC-KR)
+
+- `encode_with(text, "cp949")`와 `encode_with(text, "euc_kr")`는 Python 3.12 `str.encode`(strict)와 결과가 같다(2026-12-21 실측, `tests/korean_python.rs`).
+  - 대상: BMP의 모든 문자, 그 위는 97개마다 하나, macOS 한국어 번역 문자열. 두 코덱 합쳐 241,614건 모두 같음. 인코딩 124,798건, 거부 116,816건.
+- 코드가 없는 글자(`é`, 이모지 등)가 하나라도 있으면 `None`이다. Python 기본값(strict)처럼 오류로 끝내고, `?`로 바꾸지 않는다.
+- EUC-KR은 KS X 1001에 없는 한글 음절(`똠` 등 8,822자)을 8바이트 조합형(`A4D4` + 초성·중성·종성)으로 쓴다. Python과 같다.
+- 인코딩한 바이트를 같은 코덱으로 다시 디코딩하면 원래 글자가 나온다. 예외는 EUC-KR의 U+3164(한글 채움 문자) 하나다. 이 글자는 `A4D4`가 되는데, Python도 우리도 `A4D4`를 조합형의 시작으로만 읽어서 되돌리지 못한다.
+- 변환표는 디코딩 표(`data/euc-kr.bin`)를 거꾸로 쓴다. 처음 부를 때 한 번 만든다.
 
 ## 대조 (2026-11-30 실측)
 

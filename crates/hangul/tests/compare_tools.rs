@@ -63,6 +63,11 @@ const run = (f, a) => {
     case "susa": return h.susa(Number(a[0]), a[1] === "1");
     case "seo": return h.seosusa(Number(a[0]));
     case "days": return h.days(Number(a[0]));
+    case "qa": return h.convertQwertyToAlphabet(a[0]);
+    case "qh": return h.convertQwertyToHangul(a[0]);
+    case "hq": return h.convertHangulToQwerty(a[0]);
+    case "sp": return h.standardizePronunciation(a[0], { hardConversion: a[1] === "1" });
+    case "rom": return h.romanize(a[0]);
   }
   throw new Error("unknown " + f);
 };
@@ -115,6 +120,11 @@ fn ours(f: &str, a: &[String]) -> String {
         "susa" => o(h::susa(a[0].parse().unwrap(), flag(1))),
         "seo" => o(h::seosusa(a[0].parse().unwrap())),
         "days" => o(h::days(a[0].parse().unwrap())),
+        "qa" => s(h::convert_qwerty_to_alphabet(&a[0])),
+        "qh" => e(h::convert_qwerty_to_hangul(&a[0])),
+        "hq" => s(h::convert_hangul_to_qwerty(&a[0])),
+        "sp" => e(h::standardize_pronunciation(&a[0], flag(1))),
+        "rom" => e(h::romanize(&a[0])),
         _ => unreachable!("{f}"),
     }
 }
@@ -304,6 +314,120 @@ fn cases() -> Vec<(String, Vec<String>)> {
     }
     for n in (0..=10_000u64).chain([99_999, 1_000_000, 123_456_789, 9_007_199_254_740_991]) {
         add("seo", &[&n.to_string()]);
+    }
+
+    // Keyboard: every 1 to 3 printable ASCII keys, every one-character string, and the
+    // Korean sentences both ways.
+    let keys: Vec<char> = (0x20u8..0x7f).map(char::from).collect();
+    let mut buf = String::new();
+    for &a in &keys {
+        for f in ["qa", "qh"] {
+            add(f, &[&a.to_string()]);
+        }
+        for &b in &keys {
+            buf.clear();
+            buf.extend([a, b]);
+            add("qa", &[&buf]);
+            add("qh", &[&buf]);
+            for &c in &keys {
+                buf.clear();
+                buf.extend([a, b, c]);
+                add("qh", &[&buf]);
+            }
+        }
+    }
+    for c in &chars {
+        add("hq", &[c]);
+        add("qa", &[c]);
+        add("qh", &[c]);
+    }
+    for t in &text {
+        let q = h::convert_hangul_to_qwerty(t);
+        add("hq", &[t]);
+        add("qa", &[&q]);
+        add("qh", &[&q]);
+        add("qh", &[t]);
+    }
+    add("qh", &[""]);
+    add("hq", &[""]);
+
+    // Pronunciation and romanization.
+    let mut say = |w: &str| {
+        add("sp", &[w, "1"]);
+        add("sp", &[w, "0"]);
+        add("rom", &[w]);
+    };
+    let syl = |cho: u32, jung: u32, jong: u32| char::from_u32(0xAC00 + (cho * 21 + jung) * 28 + jong).unwrap();
+    // Two syllables: every final x vowel before it x initial x vowel after it.
+    let mut w = String::new();
+    for jong in 0..28 {
+        for jung in 0..21 {
+            for cho2 in 0..19 {
+                for jung2 in 0..21 {
+                    w.clear();
+                    w.extend([syl(11, jung, jong), syl(cho2, jung2, 0)]);
+                    say(&w);
+                }
+            }
+        }
+    }
+    // Two syllables: every final x initial x final after it, two vowels.
+    for jong in 0..28 {
+        for cho2 in 0..19 {
+            for jong2 in 0..28 {
+                for (j1, j2) in [(0, 0), (0, 20), (20, 2)] {
+                    w.clear();
+                    w.extend([syl(0, j1, jong), syl(cho2, j2, jong2)]);
+                    say(&w);
+                }
+            }
+        }
+    }
+    // Every initial of the first syllable, with each final before every initial.
+    for cho in 0..19 {
+        for jong in 0..28 {
+            for cho2 in 0..19 {
+                w.clear();
+                w.extend([syl(cho, 0, jong), syl(cho2, 20, 0)]);
+                say(&w);
+            }
+        }
+    }
+    // Three and four syllables from a fixed pseudo-random sequence.
+    let mut seed: u64 = 0x5eed_2026_1221;
+    let mut rnd = |n: u64| {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 33) % n
+    };
+    for len in [3, 4] {
+        for _ in 0..60_000 {
+            w.clear();
+            for _ in 0..len {
+                w.push(char::from_u32(0xAC00 + rnd(11172) as u32).unwrap());
+            }
+            say(&w);
+        }
+    }
+    // Letter names, the exception words, and what is around them.
+    let names = ["기역", "니은", "디귿", "리을", "미음", "비읍", "시옷", "이응", "지읒", "치읓", "키읔", "티읕", "피읖", "히읗"];
+    let exceptions = ["베갯잇", "깻잎", "나뭇잎", "도리깻열", "뒷윷", "전역"];
+    for n in names.iter().chain(&exceptions) {
+        for tail in ["", "이", "을", "에", "은", "의", "만", "도"] {
+            for head in ["", "a", "ㄱ", " ", "가", "🍎", "a b"] {
+                say(&format!("{head}{n}{tail}"));
+                say(&format!("{n}{tail}{head}"));
+            }
+        }
+    }
+    for w in ["", " ", "  ", "a", "ㄱ", "ㅏ", "ㄳ", "ㅘ", "ㄱㅏ", "1월", "옷 입다", "닭 앞에", "밟다", "값어치", "솜이불", "전역 ", " 전역", "깻잎 깻잎"] {
+        say(w);
+    }
+    for c in &chars {
+        say(c);
+    }
+    for t in &text {
+        say(t);
+        say(&format!("{t} e\u{301}\u{323}a\u{0}\u{2000}Å🍎한\u{1100}\u{1161}ㄱ"));
     }
     v
 }

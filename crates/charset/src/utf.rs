@@ -67,6 +67,24 @@ fn utf32(data: &[u8], le: bool) -> Option<String> {
     data.as_chunks::<4>().0.iter().map(|&c| char::from_u32(if le { u32::from_le_bytes(c) } else { u32::from_be_bytes(c) })).collect()
 }
 
+/// Encodes `text` as `cp949` or `euc_kr`, like Python's `str.encode` (strict): `None` if
+/// a character has no code there, or for any other encoding name. EUC-KR writes Hangul
+/// syllables outside KS X 1001 as 8-byte make-up sequences, as Python does.
+///
+/// ```
+/// assert_eq!(stdkit_charset::encode_with("한글", "cp949").unwrap(), b"\xc7\xd1\xb1\xdb");
+/// assert_eq!(stdkit_charset::encode_with("똠", "cp949").unwrap(), b"\x8c\x63");
+/// assert_eq!(stdkit_charset::encode_with("똠", "euc_kr").unwrap(), b"\xa4\xd4\xa4\xa8\xa4\xc7\xa4\xb1");
+/// assert!(stdkit_charset::encode_with("é", "cp949").is_none());
+/// ```
+pub fn encode_with(text: &str, encoding: &str) -> Option<Vec<u8>> {
+    match encoding {
+        "cp949" => crate::korean::encode_cp949(text),
+        "euc_kr" => crate::korean::encode_euc_kr(text),
+        _ => None,
+    }
+}
+
 /// Decodes `data` as `encoding` (UTF-8 / 16 / 32 with or without BOM, ASCII, the
 /// single-byte encodings, `cp949` and `euc_kr`); `None` if invalid or not one of those.
 ///

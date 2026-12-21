@@ -46,3 +46,30 @@ fn errors_where_es_hangul_throws() {
     assert!(days(31).is_none());
     assert!(amount_to_hangul(&"9".repeat(81)).is_none());
 }
+
+/// Keyboard and pronunciation, values measured from es-hangul 2.4.0 on 2026-12-21.
+#[test]
+fn keyboard_and_pronunciation_examples() {
+    use stdkit_hangul::*;
+    assert_eq!(convert_qwerty_to_hangul("dkssudgktpdy").unwrap(), "안녕하세요");
+    assert_eq!(convert_hangul_to_qwerty("안녕하세요"), "dkssudgktpdy");
+    assert_eq!(convert_qwerty_to_alphabet("RkT"), "ㄲㅏㅆ");
+    for (w, said, roman) in [
+        ("신라", "실라", "silla"),
+        ("국물", "궁물", "gungmul"),
+        ("같이", "가치", "gachi"),
+        ("좋다", "조타", "jota"),
+        ("홀이", "호리", "hori"),
+        ("값어치", "갑써치", "gapsseochi"),
+        ("밟다", "발따", "balda"),
+        ("맛있다", "마싣따", "masitda"),
+        ("솜이불", "소미불", "somibul"),
+        ("옷 입다", "옫 입따", "ot ipda"),
+        ("1월", "1월", "1wol"),
+    ] {
+        assert_eq!(standardize_pronunciation(w, true).unwrap(), said, "{w}");
+        assert_eq!(romanize(w).unwrap(), roman, "{w}");
+    }
+    assert_eq!(standardize_pronunciation("깻잎", true).unwrap(), "깬닙");
+    assert_eq!(standardize_pronunciation("", true).unwrap(), "");
+}

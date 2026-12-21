@@ -77,3 +77,74 @@ pub(crate) fn euc_kr(data: &[u8]) -> Option<String> {
     }
     Some(out)
 }
+
+/// Every mapped character and its byte pair, sorted by character (the table's inverse:
+/// the 17,048 mapped pairs have 17,048 distinct characters, measured).
+fn inverse() -> &'static [(u16, [u8; 2])] {
+    static INV: std::sync::OnceLock<Vec<(u16, [u8; 2])>> = std::sync::OnceLock::new();
+    INV.get_or_init(|| {
+        let mut v = Vec::with_capacity(17_048);
+        for lead in 0x81..=0xFEu8 {
+            for trail in 0x41..=0xFEu8 {
+                if let Some(c) = pair(lead, trail) {
+                    v.push((c as u32 as u16, [lead, trail]));
+                }
+            }
+        }
+        v.sort_unstable();
+        v
+    })
+}
+
+fn bytes_of(c: char) -> Option<[u8; 2]> {
+    let cp = u16::try_from(c as u32).ok()?;
+    let inv = inverse();
+    inv.binary_search_by_key(&cp, |e| e.0).ok().map(|i| inv[i].1)
+}
+
+/// Python `str.encode("cp949")` (strict): `None` if any character has no code.
+pub(crate) fn encode_cp949(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len());
+    for c in text.chars() {
+        if c.is_ascii() {
+            out.push(c as u8);
+        } else {
+            out.extend(bytes_of(c)?);
+        }
+    }
+    Some(out)
+}
+
+/// The make-up sequence for a syllable: `A4D4`, then the initial, vowel and final as
+/// KS X 1001 compatibility jamo (`A4D4` again for no final).
+fn make_up_bytes(c: char, out: &mut Vec<u8>) -> Option<()> {
+    let code = (c as u32).checked_sub(0xAC00).filter(|&x| x < 11_172)?;
+    let (cho, jung, jong) = (code / 588, code % 588 / 28, code % 28);
+    let at = |j: char| [0xA4, 0xA1 + (j as u32 - 0x3131) as u8];
+    out.extend([0xA4, 0xD4]);
+    out.extend(at(CHOSEONG.chars().nth(cho as usize)?));
+    out.extend([0xA4, 0xBF + jung as u8]);
+    if jong == 0 {
+        out.extend([0xA4, 0xD4]);
+    } else {
+        out.extend(at(JONGSEONG.chars().nth(jong as usize - 1)?));
+    }
+    Some(())
+}
+
+/// Python `str.encode("euc_kr")` (strict): KS X 1001 pairs, and for the other Hangul
+/// syllables the 8-byte make-up sequence; `None` if any character has neither.
+pub(crate) fn encode_euc_kr(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len());
+    for c in text.chars() {
+        if c.is_ascii() {
+            out.push(c as u8);
+            continue;
+        }
+        match bytes_of(c) {
+            Some([l, t]) if l >= 0xA1 && t >= 0xA1 => out.extend([l, t]),
+            _ => make_up_bytes(c, &mut out)?,
+        }
+    }
+    Some(out)
+}

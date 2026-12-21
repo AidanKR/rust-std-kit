@@ -3,6 +3,17 @@
 The first ten `stdkit-*` crates share one version and are released together. `stdkit-hangul` joined at 0.1.5; the other ten stay at 0.1.4 until they change.
 Dates are crates.io publish dates (UTC). Numbers are measured on a MacBook Air M2, release build.
 
+## Unreleased
+
+### Added
+- **hangul:** the rest of es-hangul 2.4.0. All 27 functions are now in.
+  - Keyboard: `convert_qwerty_to_hangul` (`dkssud` → `안녕`), `convert_qwerty_to_alphabet`, `convert_hangul_to_qwerty` (Korean 2-set layout).
+  - Pronunciation: `standardize_pronunciation` (with or without tensing) and `romanize`. es-hangul's rules, order and six exception words, kept exactly; the output is es-hangul's, also where it may differ from the dictionary (`밟다` → `발따`).
+  - Equal to es-hangul on 7,476,571 cases in all (Node 26.0.0), 2,826,273 of them for the five new functions: every two-syllable final × vowel × initial × vowel, 120,000 random three- and four-syllable words, letter names and exception words, and every 1- to 3-key ASCII string.
+  - Speed against es-hangul: `convert_hangul_to_qwerty` 23x, `standardize_pronunciation` 10.6x, `romanize` 11.7x on 20,000 characters.
+- **charset:** `encode_with(text, "cp949" | "euc_kr")`, like Python's `str.encode` (strict): `None` when a character has no code. EUC-KR writes the Hangul syllables outside KS X 1001 as 8-byte make-up sequences, as Python does.
+  - Equal to Python 3.12 on 241,614 cases (both codecs): every BMP character, every 97th above, and macOS Korean strings. Everything encoded decodes back, except U+3164 HANGUL FILLER in EUC-KR (`A4D4`), which Python does not read back either.
+
 ## 0.1.5 — 2026-12-20
 
 Only `stdkit-hangul` is published at this version.

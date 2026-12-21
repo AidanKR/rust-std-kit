@@ -22,7 +22,7 @@ mod tables;
 mod utf;
 mod validity;
 
-pub use utf::decode_with;
+pub use utf::{decode_with, encode_with};
 
 use models::{models, Profile};
 use validity::{cjk_coverage, single_ok, single_table};

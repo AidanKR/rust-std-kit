@@ -24,8 +24,10 @@ mod assemble;
 mod core;
 mod extract;
 mod josa;
+mod keyboard;
 mod nfd;
 mod number;
+mod pronunciation;
 mod tables;
 
 pub use assemble::assemble;
@@ -36,6 +38,8 @@ pub use core::{
 };
 pub use extract::{get_choseong, get_jongseong, get_jungseong};
 pub use josa::{josa, josa_pick, Josa};
+pub use keyboard::{convert_hangul_to_qwerty, convert_qwerty_to_alphabet, convert_qwerty_to_hangul};
+pub use pronunciation::{romanize, standardize_pronunciation};
 pub use number::{amount_to_hangul, days, number_to_hangul, number_to_hangul_mixed, seosusa, susa};
 
 /// The Unicode version of the NFD tables behind [`get_choseong`] and its siblings.

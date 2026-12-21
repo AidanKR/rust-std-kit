@@ -14,6 +14,9 @@ const r = [
   best(() => h.assemble([h.disassemble(text.slice(0, 20000))])),
   best(() => { for (const w of all) h.josa(w, "을/를"); }),
   best(() => { for (let n = 0; n < 100000; n++) h.numberToHangul(n * 7919); }),
+  best(() => h.convertHangulToQwerty(text)),
+  best(() => h.standardizePronunciation(text.slice(0, 20000))),
+  best(() => h.romanize(text.slice(0, 20000))),
 ];
 console.log(r.map((x) => x.toFixed(2)).join(" "));
 "#;
@@ -39,6 +42,9 @@ fn main() {
         best(|| drop(std::hint::black_box(assemble(&[&disassemble(&head)])))),
         best(|| syllables.iter().for_each(|w| drop(std::hint::black_box(josa(w, Josa::EulReul))))),
         best(|| (0..100_000u64).for_each(|n| drop(std::hint::black_box(number_to_hangul((n * 7919) as f64, false))))),
+        best(|| drop(std::hint::black_box(convert_hangul_to_qwerty(&text)))),
+        best(|| drop(std::hint::black_box(standardize_pronunciation(&head, true)))),
+        best(|| drop(std::hint::black_box(romanize(&head)))),
     ];
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.refs/npm-hangul");
     let out = std::process::Command::new("node").args(["-e", NODE]).current_dir(dir).output().expect("node");
@@ -49,6 +55,9 @@ fn main() {
         "assemble (20,000 chars, disassembled)",
         "josa (11,172 one-syllable words)",
         "number_to_hangul (100,000 numbers)",
+        "convert_hangul_to_qwerty (223,560 chars)",
+        "standardize_pronunciation (20,000 chars)",
+        "romanize (20,000 chars)",
     ];
     for i in 0..names.len() {
         println!("{:40} ours {:>9.2} ms  es-hangul {:>9.2} ms  {:.1}x", names[i], ours[i], theirs[i], theirs[i] / ours[i]);

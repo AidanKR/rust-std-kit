@@ -17,8 +17,8 @@ AI 에이전트가 자주 쓰는 10가지 일과 한글 처리를 외부 crate �
 | 7 | [`stdkit-jsonquery`](crates/jsonquery) | JSONPath(RFC 9535)·JMESPath | `stdkit_jsonquery::jsonpath(&doc, "$..name")?` | [crates.io](https://crates.io/crates/stdkit-jsonquery) · [docs](https://docs.rs/stdkit-jsonquery) |
 | 8 | [`stdkit-date`](crates/date) | 자연어 날짜·시각 | `stdkit_date::parse("next friday at 5pm", now)` | [crates.io](https://crates.io/crates/stdkit-date) · [docs](https://docs.rs/stdkit-date) |
 | 9 | [`stdkit-split`](crates/split) | RAG 텍스트 분할 | `stdkit_split::RecursiveSplitter::new(1000, 200).split(s)` | [crates.io](https://crates.io/crates/stdkit-split) · [docs](https://docs.rs/stdkit-split) |
-| 10 | [`stdkit-charset`](crates/charset) | 문자 인코딩 감지·디코딩(UTF, 단일 바이트, CP949·EUC-KR) | `stdkit_charset::detect(&bytes).encoding` | [crates.io](https://crates.io/crates/stdkit-charset) · [docs](https://docs.rs/stdkit-charset) |
-| 11 | [`stdkit-hangul`](crates/hangul) | 한글 분해·조립, 초성 검색, 조사, 숫자를 한글로(es-hangul과 같음) | `stdkit_hangul::get_choseong(s, false)` | [crates.io](https://crates.io/crates/stdkit-hangul) · [docs](https://docs.rs/stdkit-hangul) |
+| 10 | [`stdkit-charset`](crates/charset) | 문자 인코딩 감지·디코딩(UTF, 단일 바이트, CP949·EUC-KR), CP949·EUC-KR 인코딩 | `stdkit_charset::detect(&bytes).encoding` | [crates.io](https://crates.io/crates/stdkit-charset) · [docs](https://docs.rs/stdkit-charset) |
+| 11 | [`stdkit-hangul`](crates/hangul) | 한글 분해·조립, 초성 검색, 조사, 숫자를 한글로, 자판 변환, 표준 발음·로마자(es-hangul과 같음) | `stdkit_hangul::get_choseong(s, false)` | [crates.io](https://crates.io/crates/stdkit-hangul) · [docs](https://docs.rs/stdkit-hangul) |
 
 보관: [`stdkit-json`](crates/json) — JSON 파싱·직렬화(`stdkit_json::from_str(s)?`). 다른 crate가 값 타입으로 쓴다.
 
@@ -39,8 +39,8 @@ AI 에이전트가 자주 쓰는 10가지 일과 한글 처리를 외부 crate �
 | 7 | JSONPath CTS 715/715, JMESPath compliance 908/908 | 무작위 4,000건: python-jsonpath 대비 75배, jmespath.py 대비 13배 |
 | 8 | 두 도구가 같은 날짜를 낸 4,191건 모두 같음. dateparser와 4,586/4,810 일치(나머지는 의도한 규칙 차이) | 4,810건: dateparser 대비 1,255배, chrono-node 대비 27배 |
 | 9 | langchain·semchunk와 조각 134,138개 모두 같음 | Python 대비 1.3~12.4배 |
-| 10 | 2,160건 정답 2,152(chardet 2,146, charset-normalizer 1,842, jschardet 2,146). CP949·EUC-KR 디코딩은 Python 코덱과 1,727,220건 모두 같음 | 2,160건: chardet 대비 13배 |
-| 11 | es-hangul 2.4.0과 4,650,298건 모두 같음(2026-12-20) | 223,560자 분해: es-hangul 대비 7.5배, 20,000자 조립 1,218배, 숫자 4.0배. 조사는 같음 |
+| 10 | 2,160건 정답 2,152(chardet 2,146, charset-normalizer 1,842, jschardet 2,146). CP949·EUC-KR 디코딩은 Python 코덱과 1,727,220건, 인코딩은 241,614건 모두 같음 | 2,160건: chardet 대비 13배 |
+| 11 | es-hangul 2.4.0의 27개 함수 전부, 7,476,571건 모두 같음(2026-12-21) | 223,560자 분해: es-hangul 대비 6.4배, 20,000자 조립 1,272배, 숫자 4.1배, 표준 발음 10.6배, 로마자 11.7배. 조사는 1.1배 |
 
 ## AI가 읽는 사용법 분량
 
